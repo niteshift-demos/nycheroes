@@ -12,9 +12,6 @@ const ORIGIN_LON := -73.9855
 const METERS_PER_DEGREE := 111320.0
 const REFRESH_INTERVAL := 0.25
 const LOG_INTERVAL := 2.0
-const HERO_HELP := "WASD move  ·  Left mouse punch (in the air: dive)  ·  Space jump (hold: super jump)  ·  Shift super speed  ·  F fly (Space/C up/down)  ·  E / right mouse web  ·  M co-op  ·  O options  ·  T time of day  ·  N mute  ·  F1 free camera"
-const FREE_CAMERA_HELP := "Free camera: WASD move  ·  Space/C up/down  ·  Shift boost  ·  Wheel speed  ·  O options  ·  T time of day  ·  N mute  ·  F1 back to hero"
-
 @export var city: CityStreamer
 @export var hero: Hero
 @export var free_camera: FreeFlyCamera
@@ -80,10 +77,25 @@ func _process(delta: float) -> void:
 		people += "  ·  co-op: %sroom %s, player %d of %d" % ["public " if Net.is_public else "", Net.room_code,
 			Net.local_id(), Net.peers().size() + 1]
 	tiles += "  ·  " + people
-	text = "\n".join([render, status, tiles, FREE_CAMERA_HELP if free else HERO_HELP])
+	text = "\n".join([render, status, tiles, _controls_help(free)])
 
 	if _log_stats:
 		_log_cooldown -= REFRESH_INTERVAL
 		if _log_cooldown <= 0.0:
 			_log_cooldown = LOG_INTERVAL
 			print("[stats] %s | %s | %s | world %s" % [render, status, tiles, world.round()])
+
+## Keep the shortcuts in this overlay current with the InputMap.
+func _controls_help(free: bool) -> String:
+	var binding := func(action: StringName) -> String: return InputBindings.binding_label(action)
+	var common := "%s options  ·  %s time  ·  %s sound" % [
+		binding.call(&"options_menu"), binding.call(&"time_of_day"), binding.call(&"mute")]
+	var free_key := InputBindings.binding_label(&"debug_free_camera")
+	if free:
+		return "Free camera: WASD move  ·  Space/C up/down  ·  Shift boost  ·  Wheel speed  ·  %s%s" % [
+			common, "  ·  %s back to hero" % free_key if free_key != "Unbound" else ""]
+	return "%s/%s/%s/%s move  ·  %s attack  ·  %s jump  ·  %s sprint  ·  %s fly  ·  %s web  ·  %s co-op  ·  %s" % [
+		binding.call(&"move_forward"), binding.call(&"move_left"), binding.call(&"move_back"),
+		binding.call(&"move_right"), binding.call(&"attack"), binding.call(&"jump"),
+		binding.call(&"sprint"), binding.call(&"fly_toggle"), binding.call(&"web"),
+		binding.call(&"coop_menu"), common]

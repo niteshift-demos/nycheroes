@@ -42,6 +42,10 @@ var _clear_query: PhysicsShapeQueryParameters3D
 @onready var camera: Camera3D = $SpringArm/Camera
 
 
+## Menu navigation shares the keyboard arrows and gamepad sticks.
+var look_enabled := true
+
+
 func _ready() -> void:
 	spring_arm.add_excluded_object(target.get_rid())
 	target.landed.connect(_on_target_landed)
@@ -74,6 +78,8 @@ func aim_direction() -> Vector3:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not look_enabled:
+		return
 	if event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -83,10 +89,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	var stick := Input.get_vector("look_left", "look_right", "look_up", "look_down")
-	var turn := stick_sensitivity * _look_scale * delta
-	yaw -= stick.x * turn
-	pitch = clampf(pitch - stick.y * turn * _look_y, -1.4, 1.2)
+	if look_enabled:
+		var stick := Input.get_vector("look_left", "look_right", "look_up", "look_down")
+		var turn := stick_sensitivity * _look_scale * delta
+		yaw -= stick.x * turn
+		pitch = clampf(pitch - stick.y * turn * _look_y, -1.4, 1.2)
 
 	var speed := target.velocity.length()
 	var distance := 4.5

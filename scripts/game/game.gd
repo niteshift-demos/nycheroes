@@ -192,24 +192,23 @@ func _unhandled_input(event: InputEvent) -> void:
 		return  # (menus would open under the loading screen)
 	if _options.is_typing():
 		return
-	if event.is_action_pressed("options_menu") and not coop_panel.is_typing() and not LaunchOptions.has("demo"):
+	if InputBindings.pressed(event, &"options_menu") and not coop_panel.is_typing() and not LaunchOptions.has("demo"):
 		coop_panel.close()
 		_options.toggle(true)
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("coop_menu") and not coop_panel.is_typing():
+	elif InputBindings.pressed(event, &"coop_menu") and not coop_panel.is_typing():
 		_options.close(false, false)
 		coop_panel.toggle()
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("time_of_day") and not coop_panel.is_typing():
+	elif InputBindings.pressed(event, &"time_of_day") and not coop_panel.is_typing():
 		time_of_day.step_forward()
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("debug_free_camera"):
+	elif InputBindings.pressed(event, &"debug_free_camera"):
 		if not _free_camera_on:
 			free_camera.global_transform = hero_camera.camera.global_transform
 			free_camera.sync_rotation()
 		_set_free_camera(not _free_camera_on)
-	elif event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F11 \
-			and not Device.is_web():
+	elif not Device.is_web() and InputBindings.pressed(event, &"fullscreen"):
 		var on := not Device.is_fullscreen()
 		Device.set_fullscreen(on)
 		Settings.set_value("fullscreen", on)
@@ -293,6 +292,7 @@ func _set_free_camera(on: bool) -> void:
 func _update_controls() -> void:
 	player_input.enabled = not _free_camera_on and not coop_panel.visible and not (_options and _options.visible) \
 		and not (_name_prompt and _name_prompt.visible)
+	hero_camera.look_enabled = player_input.enabled
 
 
 ## The loading screen (see the top), over the HUD and menus but the name prompt.
@@ -322,7 +322,6 @@ func _add_name_prompt() -> void:
 
 ## The options menu, over the co-op menu in the HUD (only one shows at a time).
 func _add_options(quality: Quality) -> void:
-	OptionsPanel.add_action()
 	_options = OptionsPanel.new()
 	_options.name = "OptionsPanel"
 	_options.coop_panel = coop_panel

@@ -143,7 +143,7 @@ func _ready() -> void:
 	_add(&"down", "DOWN", &"descend")
 	_add(&"web", "WEB", &"web", false, true)
 	_add(&"fly", "FLY", &"fly_toggle")
-	_add(&"speed", "SPEED", &"sprint", true)
+	_add(&"speed", "SPEED", &"touch_sprint", true)
 	_add(&"coop", "CO-OP", &"")
 	_add(&"fullscreen", "", &"")
 	_add(&"sound", "", &"")

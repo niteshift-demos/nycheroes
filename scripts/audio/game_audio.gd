@@ -94,11 +94,6 @@ func _ready() -> void:
 		process_mode = Node.PROCESS_MODE_DISABLED
 		return
 	_ensure_buses()
-	if not InputMap.has_action(&"mute"):
-		InputMap.add_action(&"mute")
-		var key := InputEventKey.new()
-		key.physical_keycode = KEY_N
-		InputMap.action_add_event(&"mute", key)
 	SoundBank.load_all()
 	_voice_root = Node3D.new()
 	_voice_root.name = "Voices"
@@ -185,7 +180,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"mute") and not event.is_echo():
+	if InputBindings.pressed(event, &"mute"):
 		var focus := get_viewport().gui_get_focus_owner()
 		if focus is LineEdit or focus is TextEdit:
 			return  # typing a room code
@@ -306,7 +301,8 @@ func set_muted(on: bool) -> void:
 		_voice_end.fill(0.0)
 	else:
 		play_ui(&"ui_toggle")
-	var hint := "" if Device.is_mobile() else "  ·  N turns it back on"
+	var hint := "" if Device.is_mobile() else (
+		"  ·  %s turns it back on" % InputBindings.binding_label(&"mute"))
 	_show_note("Sound off" + hint if on else "Sound on")
 	print("[audio] sound %s" % ("off" if on else "on"))
 	muted_changed.emit(on)

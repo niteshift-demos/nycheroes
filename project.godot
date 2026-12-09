@@ -56,19 +56,19 @@ move_right={
 }
 look_left={
 "deadzone": 0.15,
-"events": [Object(InputEventJoypadMotion,"device":-1,"axis":2,"axis_value":-1.0)]
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194319), Object(InputEventJoypadMotion,"device":-1,"axis":2,"axis_value":-1.0)]
 }
 look_right={
 "deadzone": 0.15,
-"events": [Object(InputEventJoypadMotion,"device":-1,"axis":2,"axis_value":1.0)]
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194321), Object(InputEventJoypadMotion,"device":-1,"axis":2,"axis_value":1.0)]
 }
 look_up={
 "deadzone": 0.15,
-"events": [Object(InputEventJoypadMotion,"device":-1,"axis":3,"axis_value":-1.0)]
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194320), Object(InputEventJoypadMotion,"device":-1,"axis":3,"axis_value":-1.0)]
 }
 look_down={
 "deadzone": 0.15,
-"events": [Object(InputEventJoypadMotion,"device":-1,"axis":3,"axis_value":1.0)]
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194322), Object(InputEventJoypadMotion,"device":-1,"axis":3,"axis_value":1.0)]
 }
 jump={
 "deadzone": 0.2,
@@ -92,7 +92,7 @@ web={
 }
 attack={
 "deadzone": 0.2,
-"events": [Object(InputEventMouseButton,"device":-1,"button_index":1), Object(InputEventJoypadButton,"device":-1,"button_index":2)]
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":74), Object(InputEventMouseButton,"device":-1,"button_index":1), Object(InputEventJoypadButton,"device":-1,"button_index":2)]
 }
 debug_free_camera={
 "deadzone": 0.2,
@@ -100,11 +100,28 @@ debug_free_camera={
 }
 coop_menu={
 "deadzone": 0.2,
-"events": [Object(InputEventKey,"device":-1,"physical_keycode":77)]
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":77), Object(InputEventJoypadButton,"device":-1,"button_index":4)]
 }
 time_of_day={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"device":-1,"physical_keycode":84)]
+}
+
+options_menu={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":79), Object(InputEventJoypadButton,"device":-1,"button_index":6)]
+}
+mute={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":78)]
+}
+fullscreen={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194342)]
+}
+touch_sprint={
+"deadzone": 0.2,
+"events": []
 }
 
 [layer_names]

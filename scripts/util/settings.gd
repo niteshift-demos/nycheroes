@@ -51,6 +51,10 @@ func _init() -> void:
 	_load()
 
 
+func _ready() -> void:
+	InputBindings.apply(get_value(InputBindings.BINDINGS, {}))
+
+
 ## The saved value, or `default` if there's none.
 func get_value(key: String, default: Variant = null) -> Variant:
 	return _config.get_value(SECTION, key, default)
@@ -77,6 +81,7 @@ func use_file(path: String) -> void:
 	_path = path
 	_config = ConfigFile.new()
 	_load()
+	InputBindings.apply(get_value(InputBindings.BINDINGS, {}))
 
 
 func _load() -> void:
