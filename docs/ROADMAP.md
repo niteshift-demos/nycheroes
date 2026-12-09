@@ -2359,14 +2359,17 @@ deployed); in a computer's browser the co-op menu links to it.
   camera look. Back opens Co-op on a standard gamepad. Selecting a binding
   in Controls listens for the selected device, including a stick direction
   or trigger on a gamepad. A conflict names the action that already uses
-  that input. Move that action first to free the binding. Each edit
-  replaces that device's defaults for the action. Reset controls restores
-  the original inputs and Hold/Toggle choices. Browser-reserved function
-  keys and shortcuts with modifiers are unavailable. Escape remains a
-  desktop Options shortcut, and F11 defaults to desktop full screen.
+  that input. Keyboard conflicts offer to swap the two keys when both
+  actions have a key. Each edit replaces that device's defaults for the
+  action. Confirming Reset restores the original inputs and Hold/Toggle
+  choices. Browser-reserved function keys and modifier combinations
+  cannot be bound. Gameplay shortcuts still work while Shift is held.
+  Escape remains a desktop Options shortcut. Free camera and full screen
+  have no default web key. On desktop the defaults are F1 and F11.
   Mouse look and mouse buttons still work. Touch SPEED keeps its tap-on,
-  tap-off behavior. With Toggle charge, press Jump to start charging on
-  the ground and press again to jump. Ascending in flight still uses held
+  tap-off behavior, and Toggle web applies to the touch WEB button.
+  With Toggle charge, press Jump to start charging on the ground and
+  press again to jump. Ascending in flight still uses held
   input. Latches clear when opening menus or losing focus. PlayerInput
   produces HeroInput each physics tick. Loading tips and the debug overlay
   read `InputBindings.binding_label(action, source)` for the current
@@ -2529,8 +2532,10 @@ deployed); in a computer's browser the co-op menu links to it.
   options menu and the settings, with a settings file of its own),
   `res://tests/input_bindings_test.tscn` (binding conflicts, action
   dispatch, persistence and reset with its own settings file and no
-  tiles), `res://tests/address_test.tscn` (the Go to box: the projection against
-  pyproj's, then the hero sent to the Empire State Building lands on its
+  tiles), `res://tests/player_input_test.tscn` (key events for sprint,
+  flight, jump, attack, and Shift shortcuts through the game menus,
+  on a flat test floor), `res://tests/address_test.tscn` (the Go to box:
+  the projection against pyproj's, then the hero sent to the Empire State Building lands on its
   sidewalk facing it; `--online` tries the real searches too) and
   `res://tests/traffic_test.tscn` (75 s of
   midtown traffic: no red light run, no overlaps, cars stop for the hero,

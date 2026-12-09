@@ -301,7 +301,8 @@ func set_muted(on: bool) -> void:
 		_voice_end.fill(0.0)
 	else:
 		play_ui(&"ui_toggle")
-	var hint := "" if Device.is_mobile() else "  ·  N turns it back on"
+	var hint := "" if Device.is_mobile() else (
+		"  ·  %s turns it back on" % InputBindings.binding_label(&"mute"))
 	_show_note("Sound off" + hint if on else "Sound on")
 	print("[audio] sound %s" % ("off" if on else "on"))
 	muted_changed.emit(on)

@@ -52,7 +52,8 @@ func _keyboard_tips() -> Array[String]:
 	var source := InputBindings.Source.KEYBOARD if Input.get_connected_joypads().is_empty() else InputBindings.Source.GAMEPAD
 	var binding := func(action: StringName) -> String: return InputBindings.binding_label(action, source)
 	var tips: Array[String] = [
-		"%s for super speed. Run into thugs to bowl them over." % binding.call(&"sprint"),
+		("Tap %s to switch super speed on or off." if InputBindings.toggles(&"sprint") else
+			"Hold %s for super speed.") % binding.call(&"sprint"),
 		("%s starts and releases a super jump charge." if InputBindings.toggles(&"jump") else
 			"Hold %s to charge a super jump.") % binding.call(&"jump"),
 		("%s toggles flight. %s and %s go up and down." if InputBindings.toggles(&"fly_toggle") else

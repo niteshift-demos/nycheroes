@@ -16,6 +16,10 @@ var _source: InputBindings.Source
 var _feedback: HBoxContainer
 var _message: Label
 var _capture_button: Button
+var _swap_button: Button
+var _swap_key: InputEventKey
+var _reset_button: Button
+var _cancel_reset_button: Button
 var _held_axes := {}
 var _remaining := 0.0
 var _touch := false
@@ -41,12 +45,22 @@ func build(touch: bool) -> void:
 		_mode_buttons[action] = button
 		button.pressed.connect(_toggle_mode.bind(action))
 
-	var reset := _button()
-	reset.text = "Reset controls to defaults"
-	reset.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-	reset.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	reset.pressed.connect(_reset)
-	add_child(reset)
+	var reset_row := HBoxContainer.new()
+	_reset_button = _button()
+	_reset_button.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	_reset_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_reset_button.pressed.connect(_reset)
+	reset_row.add_child(_reset_button)
+	_cancel_reset_button = _button()
+	_cancel_reset_button.text = "Cancel"
+	_cancel_reset_button.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	_cancel_reset_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_cancel_reset_button.pressed.connect(func() -> void:
+		_clear_reset()
+		_reset_button.grab_focus())
+	reset_row.add_child(_cancel_reset_button)
+	add_child(reset_row)
+	_clear_reset()
 
 	var headings := _row("Action")
 	for text in ["Keyboard", "Gamepad"]:
@@ -72,6 +86,14 @@ func build(touch: bool) -> void:
 	_message.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_feedback.add_child(_message)
+	_swap_button = _button()
+	_swap_button.text = "Swap"
+	_swap_button.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	_swap_button.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_swap_button.pressed.connect(func() -> void:
+		if _swap_key:
+			_assign(_swap_key))
+	_feedback.add_child(_swap_button)
 	var cancel := _button()
 	cancel.text = "Cancel"
 	cancel.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
@@ -103,7 +125,8 @@ func capture(event: InputEvent) -> bool:
 		var axis := Vector2i(event.device, event.axis)
 		if absf(event.axis_value) < AXIS_NEUTRAL:
 			_held_axes.erase(axis)
-		elif absf(event.axis_value) >= AXIS_CAPTURE and not _held_axes.has(axis) 				and _source == InputBindings.Source.GAMEPAD:
+		elif (_source == InputBindings.Source.GAMEPAD
+				and absf(event.axis_value) >= AXIS_CAPTURE and not _held_axes.has(axis)):
 			_held_axes[axis] = true
 			_assign(event)
 		return true
@@ -111,10 +134,12 @@ func capture(event: InputEvent) -> bool:
 
 
 func cancel_capture() -> void:
+	_clear_reset()
 	if _action.is_empty():
 		return
 	_action = &""
 	_feedback.hide()
+	_swap_key = null
 	_capture_button.grab_focus()
 	_capture_button = null
 	set_process(false)
@@ -148,15 +173,21 @@ func _begin_capture(action: StringName, source: InputBindings.Source, button: Bu
 
 func _show_prompt(error := "") -> void:
 	var prompt := "Press a key." if _source == InputBindings.Source.KEYBOARD else "Press a button or move a stick."
+	_swap_button.visible = _swap_key != null
+	if _swap_key:
+		prompt = "Press the key again or choose Swap."
 	_message.text = (error + " " if not error.is_empty() else "") + prompt + " Esc or Cancel to stop."
 	_remaining = CAPTURE_SECONDS
 
 
 func _assign(event: InputEvent) -> void:
-	var error := InputBindings.rebind(_action, _source, event)
+	var key := event as InputEventKey
+	var swap := key != null and _swap_key != null and key.physical_keycode == _swap_key.physical_keycode
+	var error := InputBindings.rebind(_action, _source, event, swap)
 	if error.is_empty():
 		cancel_capture()
 	else:
+		_swap_key = key if key != null and InputBindings.can_swap_key(_action, key) else null
 		_show_prompt(error)
 
 
@@ -166,9 +197,20 @@ func _toggle_mode(action: StringName) -> void:
 
 
 func _reset() -> void:
+	if not _cancel_reset_button.visible:
+		cancel_capture()
+		_reset_button.text = "Confirm reset"
+		_cancel_reset_button.show()
+		_cancel_reset_button.grab_focus()
+		return
 	cancel_capture()
 	InputBindings.reset()
 	_refresh()
+
+
+func _clear_reset() -> void:
+	_reset_button.text = "Reset controls to defaults"
+	_cancel_reset_button.hide()
 
 
 func _refresh() -> void:

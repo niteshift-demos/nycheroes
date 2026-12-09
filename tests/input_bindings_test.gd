@@ -15,6 +15,19 @@ func _ready() -> void:
 		DirAccess.remove_absolute(path)
 	Settings.use_file(SETTINGS_FILE)
 
+	var fullscreen := _key(KEY_F11)
+	fullscreen.shift_pressed = true
+	_check(InputBindings.pressed(fullscreen, &"fullscreen"), "Shift+F11 matches desktop full screen")
+	var options := _key(KEY_O)
+	options.ctrl_pressed = true
+	_check(not InputBindings.pressed(options, &"options_menu"), "Ctrl+O is left to the browser or OS")
+	options.ctrl_pressed = false
+	options.alt_pressed = true
+	_check(not InputBindings.pressed(options, &"options_menu"), "Alt+O is left to the browser or OS")
+	options.alt_pressed = false
+	options.meta_pressed = true
+	_check(not InputBindings.pressed(options, &"options_menu"), "Meta+O is left to the browser or OS")
+
 	var j := _key(KEY_J)
 	var k := _key(KEY_K)
 	_check(InputBindings.pressed(j, &"attack"), "J attacks by default")
@@ -66,7 +79,7 @@ func _ready() -> void:
 		"hold and toggle modes persist")
 
 	# The Go to shortcut appears once the project defines its action.
-	_check(not InputBindings.available_actions().has(&"go_to") or InputMap.has_action(&"go_to"),
+	_check(InputBindings.available_actions().has(&"go_to") == InputMap.has_action(&"go_to"),
 		"the binding list skips actions absent from this build")
 	if not InputMap.has_action(&"go_to"):
 		ProjectSettings.set_setting("input/go_to", {"events": [_key(KEY_G)]})
@@ -76,6 +89,14 @@ func _ready() -> void:
 		"the Go to shortcut appears with its project default when available")
 	_check(_bind_key(&"go_to", _key(KEY_V)).is_empty() and InputBindings.pressed(_key(KEY_V), &"go_to"),
 		"Go to uses the same remapping as the other shortcuts")
+
+	_check(InputBindings.can_swap_key(&"attack", j), "an occupied key can be offered for a swap")
+	_check(InputBindings.rebind(&"attack", InputBindings.Source.KEYBOARD, j, true).is_empty(),
+		"confirming the swap exchanges the two keyboard bindings")
+	Settings.use_file(SETTINGS_FILE)
+	_check(InputBindings.pressed(j, &"attack") and InputBindings.pressed(k, &"move_forward")
+		and InputBindings.binding_label(&"attack", InputBindings.Source.GAMEPAD) == "LT",
+		"the swap persists and preserves the gamepad binding")
 
 	InputBindings.reset()
 	Settings.use_file(SETTINGS_FILE)

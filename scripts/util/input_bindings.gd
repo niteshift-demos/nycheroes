@@ -128,11 +128,9 @@ static func apply(saved: Variant) -> void:
 
 
 ## Returns a user-facing error, or an empty string after saving the new binding.
-static func rebind(action: StringName, source: Source, event: InputEvent) -> String:
+static func rebind(action: StringName, source: Source, event: InputEvent, swap_keyboard := false) -> String:
 	var binding: Variant = _token(event)
-	if not _valid(binding, source) or (event is InputEventKey and
-			(event.ctrl_pressed or event.alt_pressed or event.meta_pressed or
-			(event.shift_pressed and event.physical_keycode != KEY_SHIFT))):
+	if not _valid(binding, source) or (event is InputEventKey and not _valid_key_modifiers(event)):
 		return "This input is reserved. Try another."
 	# Options handles its shortcut before gamepad GUI navigation.
 	if action == &"options_menu" and source == Source.GAMEPAD and (
@@ -140,33 +138,68 @@ static func rebind(action: StringName, source: Source, event: InputEvent) -> Str
 				JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]) or
 			(binding is Vector2i and binding.x in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y])):
 		return "Choose a control that leaves menu navigation available."
+
+	var other := _conflicting_action(action, binding)
+	var saved := _settings_dictionary(BINDINGS)
+	if not other.is_empty():
+		var previous_key := _primary_key(action) if swap_keyboard and source == Source.KEYBOARD else null
+		if previous_key == null:
+			return "%s already uses %s." % [ACTIONS[other], _event_label(event)]
+		_store_slot(saved, other, Source.KEYBOARD, previous_key)
+	_store_slot(saved, action, source, event)
+	apply(saved)
+	Settings.set_value(BINDINGS, saved)
+	return ""
+
+
+## A swap needs an existing primary key to give to the other action.
+static func can_swap_key(action: StringName, event: InputEventKey) -> bool:
+	return _valid(event.physical_keycode, Source.KEYBOARD) and _valid_key_modifiers(event) and (
+		_primary_key(action) != null and not _conflicting_action(action, event.physical_keycode).is_empty())
+
+
+static func _primary_key(action: StringName) -> InputEventKey:
+	for existing in InputMap.action_get_events(action):
+		if existing is InputEventKey and _valid(existing.physical_keycode, Source.KEYBOARD):
+			return existing
+	return null
+
+
+static func _conflicting_action(action: StringName, binding: Variant) -> StringName:
 	for other in available_actions():
 		if other == action:
 			continue
 		for existing in InputMap.action_get_events(other):
 			var occupied: Variant = _token(existing)
 			if typeof(occupied) == typeof(binding) and occupied == binding:
-				return "%s already uses %s." % [ACTIONS[other], _event_label(existing)]
+				return other
+	return &""
 
-	var saved := _settings_dictionary(BINDINGS)
+
+static func _store_slot(saved: Dictionary, action: StringName, source: Source, event: InputEvent) -> void:
 	var previous: Variant = saved.get(String(action))
 	var slots: Dictionary = previous if previous is Dictionary else {}
 	if source == Source.KEYBOARD:
-		slots["keyboard"] = binding
+		slots["keyboard"] = _token(event)
 		slots["key_label"] = (event as InputEventKey).key_label
 	else:
-		slots["gamepad"] = binding
+		slots["gamepad"] = _token(event)
 	saved[String(action)] = slots
-	apply(saved)
-	Settings.set_value(BINDINGS, saved)
-	return ""
 
 
-## Match stick direction exactly and use a rising edge for analog shortcuts.
+static func _valid_key_modifiers(event: InputEventKey) -> bool:
+	return not (event.ctrl_pressed or event.alt_pressed or event.meta_pressed or
+		(event.shift_pressed and event.physical_keycode != KEY_SHIFT))
+
+
+## Let shortcuts work while Shift is held for sprint. Browser and system
+## shortcuts use the other modifiers, and analog shortcuts need an exact edge.
 static func pressed(event: InputEvent, action: StringName) -> bool:
 	if event is InputEventJoypadMotion:
 		return Input.is_action_just_pressed_by_event(action, event, true)
-	return event.is_action_pressed(action, false, true)
+	if event is InputEventKey and (event.ctrl_pressed or event.alt_pressed or event.meta_pressed):
+		return false
+	return event.is_action_pressed(action)
 
 
 static func _has_duplicate(bindings: Dictionary) -> bool:
