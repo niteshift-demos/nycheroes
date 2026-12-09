@@ -14,6 +14,9 @@ var vertical := 0.0
 var jump_held := false
 var sprint_held := false
 var web_held := false
+## The camera origin for beam aiming in world space, or INF for direct aim.
+var beam_camera_world := Vector3.INF
+var beam_held := false
 var attack_held := false
 ## One-shot: set by the input source, cleared by the hero after it's handled.
 var fly_toggle_pressed := false
@@ -26,5 +29,7 @@ func clear() -> void:
 	jump_held = false
 	sprint_held = false
 	web_held = false
+	beam_held = false
+	beam_camera_world = Vector3.INF
 	attack_held = false
 	fly_toggle_pressed = false

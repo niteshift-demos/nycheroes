@@ -234,6 +234,11 @@ func _plays_public() -> bool:
 
 func _start_demo() -> void:
 	player_input.process_mode = Node.PROCESS_MODE_DISABLED
+	if LaunchOptions.get_string("demo") == "energy-beam":
+		var beam_demo := EnergyBeamDemo.new()
+		beam_demo.game = self
+		add_child(beam_demo)
+		return
 	hud.visible = false
 	var director := DemoDirector.new()
 	director.game = self
@@ -363,7 +368,7 @@ func _add_touch_controls(started_by_touch: bool) -> void:
 		_loading.use_touch_layout()
 	var debug_label := hud.get_node_or_null("DebugLabel") as Label
 	if debug_label:
-		# Small, under the health bar (shown with ?stats or the options menu's switch).
+		# Small, below the health and energy bars (shown with ?stats or the options menu's switch).
 		debug_label.add_theme_font_size_override("font_size", 10)
-		debug_label.position = Vector2(_touch_controls.safe_insets.x + 20.0, _touch_controls.safe_insets.y + 56.0)
+		debug_label.position = Vector2(_touch_controls.safe_insets.x + 20.0, _touch_controls.safe_insets.y + 90.0)
 	Device.set_page_touch_mode(true)

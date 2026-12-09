@@ -37,6 +37,10 @@ const GROUNDED := 1
 const FROZEN := 2
 const CHARGING := 4
 const IN_WATER := 8
+## Keep the base snapshot compact when the beam is idle. A firing snapshot
+## appends its endpoint, contact normal and whether the surface takes scorch marks.
+const BASE_STATE_SIZE := 13
+const BEAM_STATE_SIZE := 16
 ## Joining players appear this far to the side of the host's hero (meters).
 const JOIN_SPACING := 3.0
 
@@ -112,9 +116,13 @@ func _encode(source: Hero) -> Array:
 	var swing := source.get_mode(&"Swing") as SwingMode
 	var flags := (GROUNDED if source.is_on_floor() else 0) | (FROZEN if source.frozen else 0) \
 		| (CHARGING if on_foot.charging else 0) | (IN_WATER if source.is_in_water() else 0)
-	return [Time.get_ticks_msec(), source.world_position(), source.velocity, source.facing,
+	var state := [Time.get_ticks_msec(), source.world_position(), source.velocity, source.facing,
 		MODES.find(source.mode.name), flags, on_foot.charge, source.health, source.hurt_time,
 		melee.step, melee.punch_id, WorldOrigin.to_world(swing.anchor), WorldOrigin.to_world(swing.web_point)]
+	var beam := source.energy_beam
+	if beam.active:
+		state.append_array([beam.world_end, beam.impact_normal, beam.scorch_surface])
+	return state
 
 
 ## Moves a copy to where its player's hero was a moment ago.
@@ -147,6 +155,14 @@ func _follow(copy: Hero, snapshots: SnapshotBuffer) -> void:
 	var swing := copy.get_mode(&"Swing") as SwingMode
 	swing.anchor = WorldOrigin.to_local((older[11] as Vector3).lerp(newer[11], weight))
 	swing.web_point = WorldOrigin.to_local((older[12] as Vector3).lerp(newer[12], weight))
+	if latest.size() == BEAM_STATE_SIZE:
+		var end: Vector3 = latest[13]
+		if older.size() == BEAM_STATE_SIZE and newer.size() == BEAM_STATE_SIZE \
+				and (older[13] as Vector3).distance_squared_to(newer[13]) < 4.0:
+			end = (older[13] as Vector3).lerp(newer[13], weight)
+		copy.energy_beam.apply_visual(true, end, latest[14], latest[15])
+	else:
+		copy.energy_beam.apply_visual(false)
 	if copy.remote_grounded and not was_grounded:
 		copy.landed.emit(fall_speed)
 
@@ -154,7 +170,11 @@ func _follow(copy: Hero, snapshots: SnapshotBuffer) -> void:
 @rpc("any_peer", "call_remote", "unreliable_ordered")
 func _hero_state(state: Array) -> void:
 	var snapshots: SnapshotBuffer = _snapshots.get(multiplayer.get_remote_sender_id())
-	if snapshots and state.size() == 13:
+	if snapshots and (state.size() == BASE_STATE_SIZE or state.size() == BEAM_STATE_SIZE):
+		if state.size() == BEAM_STATE_SIZE and (not state[13] is Vector3 or not state[14] is Vector3 \
+				or not state[15] is bool or not (state[13] as Vector3).is_finite() \
+				or not (state[14] as Vector3).is_finite()):
+			return
 		snapshots.push(float(state[0]), state)
 
 

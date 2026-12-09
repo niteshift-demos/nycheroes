@@ -97,6 +97,7 @@ func _draw() -> void:
 	_text(Vector2(bar.end.x + 24.0, bar.end.y - 2.0), "Thugs down: %d" % Combat.defeated_count, 18)
 	if hero.mode.name == &"KnockedOut":
 		_text(Vector2(size.x * 0.5 - 110.0, size.y * 0.35), "KNOCKED OUT", 40, MARKER_COLOR)
+	_draw_energy_beam(bar)
 	_draw_coop_status()
 	if city and city.photo_count > 0:
 		var width := _font.get_string_size(AERIAL_CREDIT, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12).x
@@ -118,6 +119,30 @@ func _draw() -> void:
 		var other: Hero = players.remote_heroes[id]
 		_draw_marker(other.global_position + Vector3.UP * 2.6, Net.player_name(id).to_upper(),
 			Net.player_color(id).lightened(0.35), PLAYER_NEAR_ENOUGH)
+
+
+## Show the resource and its binding even when it is full. The crosshair
+## helps line up a shot before committing energy.
+func _draw_energy_beam(health_bar: Rect2) -> void:
+	var beam := hero.energy_beam
+	var offset := 40.0 if touch_controls else -42.0
+	var bar := Rect2(health_bar.position + Vector2(0.0, offset), Vector2(health_bar.size.x, 8.0))
+	var accent := Color("#ffd478") if not beam.depleted else Color("#ff845c")
+	var binding := "BEAM"
+	if not touch_controls:
+		binding = "LT / L2" if not Input.get_connected_joypads().is_empty() else "Q"
+	var label := "ENERGY  /  HOLD " + binding
+	if beam.depleted:
+		label = "ENERGY  /  RECHARGING" if beam.energy < EnergyBeam.RESTART_ENERGY else "ENERGY  /  RELEASE " + binding
+	draw_rect(bar.grow(2.0), Color(0.03, 0.02, 0.015, 0.8))
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * beam.energy, bar.size.y)), accent)
+	_text(bar.position + Vector2(0.0, -6.0), label, 13, accent)
+	if beam.can_fire():
+		var center := size * 0.5
+		var cross_color := accent if beam.active else Color(1.0, 0.95, 0.82, 0.6)
+		for direction: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			draw_line(center + direction * 4.0, center + direction * 9.0, Color(0.0, 0.0, 0.0, 0.65), 3.0)
+			draw_line(center + direction * 4.0, center + direction * 9.0, cross_color, 1.5)
 
 
 func _draw_coop_status() -> void:

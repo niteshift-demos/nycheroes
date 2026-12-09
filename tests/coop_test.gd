@@ -6,7 +6,8 @@ extends Node
 ## a game, starts a second copy of the game that joins, and checks that each
 ## sees the other's hero in the right place, that the host's thugs show up for
 ## the joined player and hurt them, and that the joined player's punches take
-## the host's thugs down. Then the joined player goes across the city: its own
+## the host's thugs down. It also fires an energy beam at a host-run thug,
+## whose defeat and the visible beam the host verifies. Then it goes across the city: its own
 ## game puts gangs down there, and the host's runs none and loads no streets
 ## there; the host comes over, sees the joined player's gang (run by that
 ## game) and takes it down with punches that game applies. The joined copy
@@ -42,6 +43,7 @@ var _client_log := ""
 var _client_report: Array = []
 var _gang: Array[Thug] = []
 var _position_checked := false
+var _saw_remote_beam := false
 var _far_since := -1.0  # (host) when the other hero was last seen arriving far off
 
 
@@ -97,6 +99,14 @@ func _host_steps() -> Array[Dictionary]:
 			_gang = _encounters.spawn_gang(other.world_position() + Vector3(0.0, 0.0, -5.0), 3, along, other)),
 		_step("their punches take our thugs down", 45.0, Callable(), func() -> bool:
 			return _gang.all(func(thug: Thug) -> bool: return not is_instance_valid(thug) or thug.is_down())),
+		_step("their beam appears here and defeats a thug we run", 20.0, func() -> void:
+			var other := _other_hero()
+			_gang = _encounters.spawn_gang(other.world_position() + Vector3.FORWARD * 7.0, 1, Vector3.RIGHT, other),
+			func() -> bool:
+				var other := _other_hero()
+				if other:
+					_saw_remote_beam = _saw_remote_beam or other.energy_beam.active
+				return _saw_remote_beam and is_instance_valid(_gang[0]) and _gang[0].is_down()),
 		_step("they go across the city: we run no thugs there, nor load its streets", 60.0, Callable(), func() -> bool:
 			var other := _other_hero()
 			if other == null or other.frozen or other.global_position.distance_to(_hero.global_position) < 1000.0:
@@ -143,6 +153,10 @@ func _client_steps() -> Array[Dictionary]:
 			return _hero.health < Hero.MAX_HEALTH),
 		_step("our punches take them down", 45.0, Callable(), func() -> bool:
 			return _standing_thugs().is_empty() and Combat.defeated_count >= 3),
+		_step("another host-run thug arrives", 15.0, Callable(), func() -> bool:
+			return _standing_thugs().size() == 1),
+		_step("our beam defeats the host-run thug", 20.0, Callable(), func() -> bool:
+			return _standing_thugs().is_empty() and Combat.defeated_count >= 4),
 		_step("travel across the city", 30.0, func() -> void:
 			_hero.global_position = WorldOrigin.to_local(FAR_SPOT)
 			_hero.velocity = Vector3.ZERO
@@ -170,6 +184,8 @@ func _physics_process(delta: float) -> void:
 	_time += delta
 	if step.name in ["our punches take them down", "go up to it; our punches (applied by their game) take it down"]:
 		_punch_nearest_thug()
+	if step.name == "our beam defeats the host-run thug":
+		_fire_at_thug()
 	var done: bool = step.until.call() if step.until.is_valid() else _time >= step.seconds
 	if not done:
 		if _time < step.seconds:
@@ -182,6 +198,16 @@ func _physics_process(delta: float) -> void:
 		return
 	set_physics_process(false)
 	_finish()
+
+
+func _fire_at_thug() -> void:
+	var input := _hero.input
+	input.clear()
+	var thugs := _standing_thugs()
+	if thugs.is_empty():
+		return
+	input.aim = (thugs[0].body_center() - _hero.global_position - Vector3.UP * EnergyBeam.EYE_HEIGHT).normalized()
+	input.beam_held = fmod(_time, 5.5) < 2.6
 
 
 func _begin(index: int) -> void:

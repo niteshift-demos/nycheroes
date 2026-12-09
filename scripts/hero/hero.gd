@@ -32,6 +32,7 @@ const HURT_TIME := 0.35
 ## instead of popping up in one tick.
 const STEP_EASE_SPEED := 2.5
 
+var energy_beam := EnergyBeam.new()
 var input := HeroInput.new()
 ## Yaw the hero faces, in radians (0 = north, which is -Z).
 var facing := 0.0
@@ -75,6 +76,8 @@ func _ready() -> void:
 		if child is HeroMode:
 			child.hero = self
 			_modes[child.name] = child
+	add_child(energy_beam)
+	energy_beam.setup(self)
 	set_mode(&"OnFoot")
 	_prev_position = global_position
 
@@ -86,7 +89,10 @@ func _exit_tree() -> void:
 func _physics_process(delta: float) -> void:
 	_prev_position = global_position
 	_step_offset = move_toward(_step_offset, 0.0, STEP_EASE_SPEED * delta)
-	if frozen or is_remote():
+	if is_remote():
+		return
+	if frozen:
+		energy_beam.apply_visual(false)
 		return
 	water_level = _find_water_level()
 	jump_pressed = input.jump_held and not _prev_jump
@@ -117,6 +123,7 @@ func _physics_process(delta: float) -> void:
 	if on_floor:
 		slam_pending = false
 	_was_on_floor = on_floor
+	energy_beam.tick(delta)
 
 
 ## Switches movement mode. Copies of other players' heroes skip the modes' own

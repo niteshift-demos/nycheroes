@@ -76,6 +76,9 @@ func _process(delta: float) -> void:
 
 ## Which way the body's head should point.
 func _target_up() -> Vector3:
+	if hero.energy_beam.active:
+		var ray := (hero.energy_beam.world_end - hero.world_position() - Vector3.UP * EnergyBeam.EYE_HEIGHT).normalized()
+		return (Vector3.UP + hero.forward() * (0.09 - 0.19 * ray.y)).normalized()
 	match hero.mode.name:
 		&"Flight", &"Dive":
 			var speed := hero.velocity.length()
