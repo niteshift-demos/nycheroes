@@ -414,6 +414,7 @@ func _build() -> void:
 
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true  # (Tab, arrows and a gamepad reach controls scrolled out of sight)
 	column.add_child(_scroll)
 	var pages := VBoxContainer.new()
 	pages.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -600,10 +601,7 @@ func _accessibility_page() -> VBoxContainer:
 
 	page.add_child(_note("MOTION"))
 	_reduce_motion = _switch(func(on: bool) -> void:
-		# A shortcut for the three below; each can be changed after it.
-		Settings.set_value("reduced_motion", on)
-		Settings.set_value("camera_shake", "off" if on else "full")
-		Settings.set_value("speed_fov", not on)
+		_set_reduced_motion(on)
 		_refresh())
 	_row(page, "Reduce motion", _reduce_motion)
 	var shakes := HBoxContainer.new()
@@ -628,6 +626,23 @@ func _accessibility_page() -> VBoxContainer:
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	page.add_child(note)
 	return page
+
+
+## A shortcut for camera shake and the wide view as well. What they were
+## is kept, and comes back when it is switched off.
+func _set_reduced_motion(on: bool) -> void:
+	var was := Accessibility.reduced_motion()
+	if on and not was:
+		Settings.set_value("camera_shake_before", Accessibility.shake_level())
+		Settings.set_value("speed_fov_before", Accessibility.speed_fov())
+	Settings.set_value("reduced_motion", on)
+	if on:
+		Settings.set_value("camera_shake", "off")
+		Settings.set_value("speed_fov", false)
+	else:
+		var shake := str(Settings.get_value("camera_shake_before", "full"))
+		Settings.set_value("camera_shake", shake if shake in Accessibility.SHAKE_LEVELS else "full")
+		Settings.set_value("speed_fov", bool(Settings.get_value("speed_fov_before", true)))
 
 
 func _choose_ui_scale(scale: float) -> void:

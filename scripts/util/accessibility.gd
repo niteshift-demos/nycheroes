@@ -17,8 +17,12 @@ extends RefCounted
 
 const UI_SCALES: Array[float] = [1.0, 1.25, 1.5, 2.0]
 ## The UI is never scaled up so far that less than this much of the screen is
-## left, in UI units from top to bottom (a phone held sideways).
-const MIN_LOGICAL_HEIGHT := 300.0
+## left, in UI units from top to bottom. The tallest menu without a scroll of
+## its own, the co-op menu, is about 420 units high with its margins (checked
+## by tests/accessibility_test.gd), so at every size offered, its buttons and
+## the name card stay on screen: 1280x720 gets up to 150%, a phone held
+## sideways (about 390 px high) only 100%.
+const MIN_LOGICAL_HEIGHT := 440.0
 const SHAKE_LEVELS: Array[String] = ["off", "low", "full"]
 ## How much of the camera's shake each level lets through.
 const SHAKE_SHARE := {"off": 0.0, "low": 0.4, "full": 1.0}

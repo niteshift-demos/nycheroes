@@ -11,7 +11,9 @@ extends Node
 ##   "reduced_motion" (which sets the other two too) and "blood", and the UI
 ##   size reaches the window's content scale.
 ## - Camera: speed's field of view and the shake follow the settings.
-## - Blood: bursts and pools are left out when it is off.
+## - Blood: bursts and pools are left out when it is off, and those showing go.
+## - Fit: at the largest UI size offered, the co-op menu and name card fit
+##   the screen's height (they don't scroll); the options page follows focus.
 ## Uses a settings file of its own, not the player's.
 ## Run: godot --headless --path . res://tests/accessibility_test.tscn
 
@@ -62,15 +64,32 @@ func _check_settings() -> void:
 
 
 func _check_scale_limits() -> void:
-	_check(is_equal_approx(Accessibility.max_ui_scale(720.0, false), 2.0), "a 720 px high window takes 200%")
-	_check(is_equal_approx(Accessibility.max_ui_scale(400.0, false), 1.25), "a 400 px high window takes 125% at most")
+	_check(is_equal_approx(Accessibility.max_ui_scale(720.0, false), 1.5), "a 720 px high window takes 150% at most")
+	_check(is_equal_approx(Accessibility.max_ui_scale(1080.0, false), 2.0), "a 1080 px high window takes 200%")
+	_check(is_equal_approx(Accessibility.max_ui_scale(400.0, false), 1.0), "a 400 px high window takes 100% only")
 	_check(is_equal_approx(Accessibility.max_ui_scale(200.0, false), 1.0), "a tiny window still takes 100%")
-	# A phone held sideways: 390 CSS px high at 3 device pixels each.
-	var phone := Accessibility.max_ui_scale(1170.0, true) if not OS.has_feature("web") else 1.0
-	_check(phone >= 1.0 and phone <= 2.0, "a phone's UI size stays in range (%.2f)" % phone)
-	_check(is_equal_approx(Accessibility.content_scale(2.0, 720.0, false), 2.0)
-		and is_equal_approx(Accessibility.content_scale(2.0, 400.0, false), 1.25),
+	# A phone held sideways: 390 CSS px high, at any pixel ratio (the touch base scale is the ratio).
+	_check(is_equal_approx(Accessibility.content_scale(2.0, 390.0, false), 1.0), "a phone's 390 px high screen stays at 100%")
+	_check(is_equal_approx(Accessibility.content_scale(2.0, 720.0, false), 1.5)
+		and is_equal_approx(Accessibility.content_scale(1.25, 720.0, false), 1.25),
 		"the content scale follows the choice, kept to what fits")
+	# At the largest size offered, the co-op menu and the name card (no scroll of their own) fit the screen.
+	var holder := Control.new()
+	add_child(holder)
+	var coop := CoopPanel.new()
+	var name_prompt := NamePrompt.new()
+	holder.add_child(coop)
+	holder.add_child(name_prompt)
+	for touch in [false, true]:
+		if touch:
+			coop.use_touch_layout()
+			name_prompt.use_touch_layout()
+		for window_height: float in [720.0, 900.0, 1080.0]:
+			var logical := window_height / Accessibility.max_ui_scale(window_height, false)
+			var tallest := maxf(coop._panel.get_combined_minimum_size().y, name_prompt._panel.get_combined_minimum_size().y)
+			_check(tallest <= logical - 16.0, "at the largest size a %d px window shows the whole co-op menu (%d of %d units%s)" % [
+				int(window_height), int(tallest), int(logical), ", touch layout" if touch else ""])
+	holder.queue_free()
 
 
 func _check_contrast() -> void:
@@ -143,14 +162,19 @@ func _check_page() -> void:
 	_check(Settings.get_value("camera_shake") == "full" and shake[2].button_pressed and not shake[0].button_pressed,
 		"camera shake Full is saved and shown")
 
+	shake[1].pressed.emit()  # low
+	options._speed_fov.button_pressed = false
+	options._speed_fov.button_pressed = true
 	options._reduce_motion.button_pressed = true
 	_check(Accessibility.reduced_motion() and Accessibility.shake_level() == "off" and not Accessibility.speed_fov(),
 		"Reduce motion turns the shake and the wide view off")
 	options._speed_fov.button_pressed = true
 	_check(Accessibility.speed_fov() and Accessibility.reduced_motion(), "the wide view can be turned back on alone")
 	options._reduce_motion.button_pressed = false
-	_check(not Accessibility.reduced_motion() and Accessibility.shake_level() == "full" and Accessibility.speed_fov(),
-		"Reduce motion off brings the usual back")
+	_check(not Accessibility.reduced_motion() and Accessibility.shake_level() == "low" and Accessibility.speed_fov(),
+		"Reduce motion off brings back the shake the player had chosen (low)")
+	shake[2].pressed.emit()  # full
+	_check(options._scroll.follow_focus, "the page scrolls to the control the keyboard focuses")
 	options._blood.button_pressed = false
 	_check(not Accessibility.blood() and Settings.get_value("blood") == false, "Blood off is saved")
 	options._blood.button_pressed = true
@@ -175,17 +199,13 @@ func _check_camera_and_blood() -> void:
 	var hero := rig.target
 	await get_tree().process_frame
 	await get_tree().process_frame
-	hero.velocity = Vector3(0.0, 0.0, -80.0)
+	# (The field of view it eases to, not the hero's own speed: with a city under it the hero stops.)
 	Settings.set_value("speed_fov", true)
-	for i in 120:
-		await get_tree().process_frame
-	_check(rig.camera.fov > rig.base_fov + 10.0, "at speed the view widens (%.1f)" % rig.camera.fov)
+	_check(rig.fov_for_speed(80.0) > rig.base_fov + 10.0 and is_equal_approx(rig.fov_for_speed(0.0), rig.base_fov),
+		"at speed the view widens (%.1f)" % rig.fov_for_speed(80.0))
 	Settings.set_value("speed_fov", false)
-	for i in 10:
-		rig._process(0.5)  # (long steps: the field of view eases in over a second or so)
-	_check(absf(rig.camera.fov - rig.base_fov) < 0.05, "with the wide view off the field of view stays at %.0f (%.1f)" % [rig.base_fov, rig.camera.fov])
+	_check(is_equal_approx(rig.fov_for_speed(80.0), rig.base_fov), "with the wide view off it stays at %.0f" % rig.base_fov)
 	Settings.set_value("speed_fov", true)
-	hero.velocity = Vector3.ZERO
 
 	rig._shake = 0.5
 	Settings.set_value("camera_shake", "off")
@@ -211,6 +231,14 @@ func _check_camera_and_blood() -> void:
 		Settings.set_value("blood", true)
 		effects.blood_burst(Vector3.UP, Vector3.UP)
 		_check(effects.get_child_count() == before + 1, "with blood on a spray is made")
+		var pool := MeshInstance3D.new()
+		effects.add_child(pool)
+		effects._pools.append(pool)
+		Settings.set_value("blood", false)
+		await get_tree().process_frame
+		_check(effects._pools.is_empty() and not is_instance_valid(pool) and effects.get_child_count() == before,
+			"turning blood off takes away the pools and sprays showing")
+		Settings.set_value("blood", true)
 	world.queue_free()
 
 

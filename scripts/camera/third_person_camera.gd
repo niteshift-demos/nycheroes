@@ -104,9 +104,7 @@ func _process(delta: float) -> void:
 	rotation = Vector3(pitch, yaw, 0.0)
 	spring_arm.spring_length = _distance
 	spring_arm.position = Vector3(shoulder_offset, 0.0, 0.0)
-	var fov := base_fov
-	if Accessibility.speed_fov():
-		fov = lerpf(base_fov, max_fov, clampf((speed - 10.0) / 70.0, 0.0, 1.0))
+	var fov := fov_for_speed(speed)
 	camera.fov = lerpf(camera.fov, fov, 1.0 - exp(-4.0 * delta))
 
 	camera.near = _near_plane()
@@ -115,6 +113,14 @@ func _process(delta: float) -> void:
 	var shake := _shake * Accessibility.shake_share()
 	camera.h_offset = randf_range(-1.0, 1.0) * shake
 	camera.v_offset = randf_range(-1.0, 1.0) * shake
+
+
+## The field of view to ease to at `speed` (m/s): wider the faster, unless the
+## player turned that off.
+func fov_for_speed(speed: float) -> float:
+	if not Accessibility.speed_fov():
+		return base_fov
+	return lerpf(base_fov, max_fov, clampf((speed - 10.0) / 70.0, 0.0, 1.0))
 
 
 ## As far out as the hero in front and the city around allow (see the top).

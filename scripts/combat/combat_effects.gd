@@ -29,6 +29,20 @@ func _ready() -> void:
 	_plane_mesh.size = Vector2.ONE
 	_pool_material = ShaderMaterial.new()
 	_pool_material.shader = BLOOD_POOL_SHADER
+	Settings.changed.connect(func(key: String) -> void:
+		if key == "blood" and not Accessibility.blood():
+			_clear_blood())
+
+
+## Takes away the blood showing now (the player turned it off).
+func _clear_blood() -> void:
+	for pool in _pools:
+		if is_instance_valid(pool):
+			pool.queue_free()
+	_pools.clear()
+	for child in get_children():
+		if child is CPUParticles3D and (child as CPUParticles3D).mesh == _drop_mesh:
+			child.queue_free()
 
 
 ## A spray of blood droplets from `at`, mostly along `direction`.

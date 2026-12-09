@@ -2360,11 +2360,13 @@ deployed); in a computer's browser the co-op menu links to it.
   200%, `ui_scale`) sets the window's content scale, so the HUD, menus, name
   prompt, loading screen and touch buttons all follow; on touch screens it
   multiplies the usual one unit per CSS pixel, and a size is never used that
-  would leave less than 300 UI units of screen height (a phone held sideways
-  gets 100 and 125%: the bigger buttons are greyed out and a note says why;
-  re-checked whenever the window changes size). "Reduce motion"
+  would leave less than 440 UI units of screen height, so the co-op menu and
+  the name card, which don't scroll, always fit (1280x720 gets up to 150%, a
+  phone held sideways only 100%: the bigger buttons are greyed out and a
+  note says why; re-checked whenever the window changes size). The options
+  page scrolls to the control the keyboard or gamepad focuses. "Reduce motion"
   (`reduced_motion`) stops the loading spinner and, as a shortcut, sets the
-  next two; "Camera shake" (Off, Low 40%, Full; `camera_shake`) scales the
+  next two (what they were comes back when it's switched off); "Camera shake" (Off, Low 40%, Full; `camera_shake`) scales the
   landing and blow shake in `ThirdPersonCamera`; "Widen the view at speed"
   (`speed_fov`) keeps the field of view at 70 degrees instead of easing out to
   90 at speed; "Blood" (`blood`) leaves out the sprays and pools
@@ -2417,7 +2419,9 @@ deployed); in a computer's browser the co-op menu links to it.
   changes are saved as usual. Keys: muted, volume_master, volume_effects,
   volume_ambience, quality, look_mouse, look_touch, invert_y, show_stats,
   fullscreen (desktop), online_public, ui_scale, reduced_motion,
-  camera_shake, speed_fov, blood.
+  camera_shake, speed_fov, blood (and camera_shake_before, speed_fov_before,
+  what Reduce motion remembers). Turning blood off also removes the pools
+  and sprays showing.
 - **Tested:** `tests/options_test.tscn` (41 checks): settings saved and
   read back, the old mute switch moved in, "high" matching the scene, low
   and back to high while playing (everything above; at Times Square the far

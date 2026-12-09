@@ -22,6 +22,11 @@ const SETUP_JS := """
 		+ 'padding:0 10px;border:1px solid rgba(255,255,255,0.35);border-radius:4px;outline:none;'
 		+ 'background:#1d2029;color:#fff;font-family:sans-serif;text-transform:uppercase;'
 		+ '-webkit-user-select:text;user-select:text;touch-action:manipulation';
+	var style = document.createElement('style');
+	style.textContent = '#nyc-text-field::placeholder{color:#b4bac8;opacity:1}'
+		+ '#nyc-text-field:focus{border-color:#ffdb59!important;box-shadow:0 0 0 2px #ffdb59}';
+	document.head.appendChild(style);
+	el.id = 'nyc-text-field';
 	document.body.appendChild(el);
 	var api = { el: el, onInput: null, onEnter: null, upper: true };
 	api.show = function (x, y, w, h, fontSize, value, placeholder, maxLength, upper) {
