@@ -74,6 +74,11 @@ func close() -> void:
 	toggled.emit(false)
 
 
+## Focus on Change name (the NamePrompt's Cancel comes back to it).
+func focus_rename() -> void:
+	_rename_button.grab_focus()
+
+
 func toggle() -> void:
 	if visible:
 		close()
