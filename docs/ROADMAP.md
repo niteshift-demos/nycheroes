@@ -306,6 +306,26 @@ peer can drive one later. Nearby tiles get collision.
     the hero stands in it (at most 6 s after). Not with `?cam`,
     `--screenshot` or headless. The boot splash is the same dark color, no
     Godot logo.
+  - **Name prompt and loading screen on phones (UX review):** on a phone
+    on its side (844×390) the centred name box covered the loading
+    screen's title, bar and status, and its dimming dropped the tip to
+    2:1. Now the box sits at the top right on screens under 480 tall
+    (above the phone's keyboard too) and the title, bar and status move
+    into the left half; upright phones get a box and column as wide as
+    the screen. The prompt no longer dims the loading screen (it still
+    dims the game for Change name); loading text is 4.5:1 or better
+    (tip 17 px). The status says "Building New York · N%" instead of a
+    tile count. A tip lasts 8 s and a click or tap shows the next; with
+    the browser's reduced-motion setting the spinner, the bar's easing,
+    the fade and the tip timer stand still. The name box: an empty box
+    takes the name shown in it as a placeholder (the old name when
+    changing it, not a new made-up one), the note says the 16-character
+    limit, Tab stays among its own controls, Cancel returns focus to
+    what had it, and the phone's browser text box is named "Hero name"
+    for screen readers, has a visible focus ring, ignores the Enter
+    that ends an IME composition, and Esc cancels (WebTextField
+    `label` and `cancelled`; the co-op and options boxes get the ring
+    too). `tests/name_prompt_test.tscn`.
   - **Who runs the thugs (host load):** with the host running every thug
     and loading the streets around every hero, players spread across the
     city made the host's game do the city's work. Measured with
@@ -2510,6 +2530,9 @@ deployed); in a computer's browser the co-op menu links to it.
   players far off cost a host's frames, physics and memory),
   `res://tests/audio_test.tscn`, `res://tests/options_test.tscn` (the
   options menu and the settings, with a settings file of its own),
+  `res://tests/name_prompt_test.tscn` (the name box over the loading
+  screen at 1280×720, 844×390 and 390×844: nothing covered, text
+  contrast, empty names, Tab and focus),
   `res://tests/address_test.tscn` (the Go to box: the projection against
   pyproj's, then the hero sent to the Empire State Building lands on its
   sidewalk facing it; `--online` tries the real searches too) and
