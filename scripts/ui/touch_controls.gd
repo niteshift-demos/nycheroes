@@ -143,6 +143,7 @@ func _ready() -> void:
 	_add(&"down", "DOWN", &"descend")
 	_add(&"web", "WEB", &"web", false, true)
 	_add(&"fly", "FLY", &"fly_toggle")
+	_add(&"grab", "GRAB", &"grab")
 	_add(&"speed", "SPEED", &"sprint", true)
 	_add(&"coop", "CO-OP", &"")
 	_add(&"fullscreen", "", &"")
@@ -394,6 +395,8 @@ func _menu_open() -> bool:
 ## Labels and which buttons show follow what the hero is doing.
 func _update_hero_state(delta: float) -> void:
 	var mode: StringName = hero.mode.name if hero.mode else &""
+	var carry := get_tree().get_first_node_in_group("carry_manager") as CarryManager
+	_show(&"grab", mode == &"OnFoot" and carry != null and carry.can_grab())
 	_air_time = 0.0 if hero.is_on_floor() or hero.is_in_water() else _air_time + delta
 	var airborne := _air_time > AIR_LABEL_DELAY and mode != &"Melee"
 	if mode == _mode and airborne == _airborne:
@@ -401,7 +404,7 @@ func _update_hero_state(delta: float) -> void:
 	_mode = mode
 	_airborne = airborne
 	var flying := mode == &"Flight"
-	(_by_id[&"punch"] as TouchButton).label = "DIVE" if airborne or flying else "PUNCH"
+	(_by_id[&"punch"] as TouchButton).label = "THROW" if mode == &"Carry" else ("DIVE" if airborne or flying else "PUNCH")
 	(_by_id[&"jump"] as TouchButton).label = "UP" if flying else "JUMP"
 	(_by_id[&"fly"] as TouchButton).on = flying
 	_show(&"down", flying)
@@ -413,6 +416,8 @@ func _show(id: StringName, shown: bool) -> void:
 	var button: TouchButton = _by_id[id]
 	if button.shown and not shown and button.touch != -1:
 		_release(button)
+	if button.shown != shown:
+		queue_redraw()
 	button.shown = shown
 
 
@@ -444,6 +449,7 @@ func _layout() -> void:
 	_place(&"web", punch + Vector2(6.0, -100.0), 36.0)
 	_place(&"speed", punch + Vector2(-88.0, -84.0), 31.0)
 	_place(&"fly", punch + Vector2(-14.0, -182.0), 31.0)
+	_place(&"grab", punch + Vector2(-178.0, -80.0), 31.0)
 	# The gear in the top right corner, co-op to its left, then full screen
 	# and the speaker.
 	var top := safe_insets.y + 10.0

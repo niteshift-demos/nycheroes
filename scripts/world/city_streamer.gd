@@ -447,6 +447,23 @@ func covers(world_position: Vector3) -> bool:
 	return not _levels.is_empty() and _tile_at(LEVEL_NEAR, world_position) != null
 
 
+## The nodes of the loaded near tiles within about `radius` of a world
+## position. Each holds its props' MultiMeshInstance3Ds (see CityProps), which
+## CarryManager reads to pick a bench or a parked car up.
+func near_tile_nodes(world_position: Vector3, radius: float) -> Array[Node3D]:
+	var found: Array[Node3D] = []
+	if _levels.is_empty():
+		return found
+	var size: float = _levels[LEVEL_NEAR]["size"]
+	var by_coord: Dictionary = _levels[LEVEL_NEAR]["by_coord"]
+	for j in range(floori((world_position.z - radius) / size), floori((world_position.z + radius) / size) + 1):
+		for i in range(floori((world_position.x - radius) / size), floori((world_position.x + radius) / size) + 1):
+			var tile: Tile = by_coord.get(Vector2i(i, j))
+			if tile != null and tile.node != null:
+				found.append(tile.node)
+	return found
+
+
 ## Sidewalk lanes (world-space polylines) of loaded tiles that come within
 ## about `radius` of a world position (their bounds do).
 func lanes_near(world_position: Vector3, radius: float) -> Array[PackedVector3Array]:

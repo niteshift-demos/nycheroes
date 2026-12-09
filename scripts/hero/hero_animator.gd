@@ -12,6 +12,7 @@ const PIVOT_HEIGHT := 0.9
 
 var _player: AnimationPlayer
 var _hand: BoneAttachment3D
+var _carry_pose: CarryPose
 var _yaw := 0.0
 var _up := Vector3.UP
 var _land_timer := 0.0
@@ -34,6 +35,9 @@ func _ready() -> void:
 	if appearance.is_empty():
 		appearance = HeroAppearance.current() if hero.remote_id == 0 else HeroAppearance.DEFAULT.duplicate()
 	outfit.setup(skeleton, body, appearance)
+	_carry_pose = CarryPose.new()
+	_carry_pose.name = "CarryPose"
+	skeleton.add_child(_carry_pose)
 	if hero.remote_id == 0:
 		Settings.changed.connect(_appearance_changed)
 	SkinWarmup.add_to(self)
@@ -72,6 +76,7 @@ func _process(delta: float) -> void:
 	global_transform = Transform3D(basis, pivot - basis * (Vector3.UP * PIVOT_HEIGHT))
 	var choice := _choose_animation()
 	_play(choice[0], choice[1], choice.size() > 2 and choice[2])
+	_update_carry_pose(delta)
 
 
 ## Which way the body's head should point.
@@ -116,6 +121,9 @@ func _choose_animation() -> Array:
 			return [&"Jump", 1.0]
 		&"KnockedOut":
 			return [&"Death01", 1.0]
+		&"Carry":
+			# The legs walk; CarryPose holds the arms up.
+			return [&"Idle", 1.0] if speed < 0.5 else [&"Walk", clampf(speed / 1.8, 0.6, 2.5)]
 		&"Melee":
 			var melee := hero.mode as MeleeMode
 			var punch := melee.current_punch()
@@ -156,3 +164,12 @@ func _on_landed(impact_speed: float) -> void:
 		return
 	_hard_landing = impact_speed >= HARD_LANDING_SPEED
 	_land_timer = 0.45 if _hard_landing else 0.25
+
+
+## Arms up while carrying (over the lift's first moments), swinging through a
+## throw (CarryMode says how far it's got).
+func _update_carry_pose(delta: float) -> void:
+	var carrying := hero.mode.name == &"Carry"
+	var target := 1.0 if carrying else 0.0
+	_carry_pose.raise = move_toward(_carry_pose.raise, target, delta / 0.25)
+	_carry_pose.swing = (hero.mode as CarryMode).swing_progress() if carrying else 0.0
