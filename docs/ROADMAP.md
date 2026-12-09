@@ -2449,7 +2449,8 @@ deployed); in a computer's browser the co-op menu links to it.
   for the game download progress, browser requirements and JavaScript-off
   fallback. Godot tries to start the renderer before the shell checks browser
   WebGL 2 support. The HTML exposes the game canvas to assistive technology and
-  reserves touch gestures on the canvas for game input. The public pages
+  reserves touch gestures for active play. The portrait rotation prompt
+  can be zoomed and takes focus until the canvas is uncovered. The public pages
   publish a shared image for home and co-op links, and the browser URL
   still carries the original `?join=CODE`. Both build scripts stage the
   desktop downloads page, the share image and a branded 404 page.

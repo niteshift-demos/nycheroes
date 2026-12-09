@@ -6,22 +6,30 @@ import { runInNewContext } from 'node:vm';
 const shell = readFileSync(new URL('./game.html', import.meta.url), 'utf8');
 const bootScript = shell.split('<script>').at(-1).split('</script>')[0];
 
-function boot({ browserContext = null, rendererContext, error, pending } = {}) {
+function boot({ browserContext = null, rendererContext, error, pending, portrait = false } = {}) {
   const elements = new Map();
   const probes = [];
   const starts = [];
+  let focused;
+  let onOrientationChange;
+  const orientation = {
+    matches: portrait,
+    addEventListener(_type, listener) { onOrientationChange = listener; },
+  };
   const element = id => {
     if (!elements.has(id)) elements.set(id, {
       hidden: true, textContent: '', addEventListener() {}, setAttribute() {}, removeAttribute() {},
+      toggleAttribute(name, on) { this[name] = on; },
+      focus() { focused = id; },
     });
     return elements.get(id);
   };
   const canvas = element('canvas');
-  canvas.focus = () => {};
   canvas.getContext = () => rendererContext;
   const document = {
-    documentElement: { classList: { toggle() {} } },
-    body: { classList: { add() {} } },
+    documentElement: { requestFullscreen() {} },
+    fullscreenEnabled: true,
+    body: { classList: { toggle() {} } },
     getElementById: element,
     createElement: () => ({ getContext: (...args) => { probes.push(args); return browserContext; } }),
   };
@@ -37,10 +45,14 @@ function boot({ browserContext = null, rendererContext, error, pending } = {}) {
   }
   const finished = runInNewContext(bootScript.replace('$GODOT_CONFIG', '{}'), {
     document, Engine, URLSearchParams, window: {}, screen: {}, location: { search: '' },
-    navigator: { userAgent: '', platform: '' }, matchMedia: () => ({ matches: false }),
+    navigator: { userAgent: '', platform: '' },
+    matchMedia: query => query === '(orientation: portrait)' ? orientation : { matches: portrait },
     console: { error() {} },
   });
-  return { element, canvas, probes, starts, finished };
+  return {
+    element, canvas, probes, starts, finished, focused: () => focused,
+    setPortrait(on) { orientation.matches = on; onOrientationChange(); },
+  };
 }
 
 test('starts Godot before diagnosing WebGL, even while loading is pending', async () => {
@@ -77,4 +89,16 @@ test('download and engine rejections offer retry without probing WebGL', async (
     assert.equal(element('retry').hidden, false);
     assert.equal(probes.length, 0);
   }
+});
+
+test('portrait focus stays on the rotate overlay and returns to the canvas in landscape', async () => {
+  const { canvas, element, focused, finished, setPortrait } = boot({ rendererContext: {}, portrait: true });
+  await finished;
+  assert.equal(canvas.inert, true);
+  assert.equal(element('nyc-rotate').hidden, false);
+  assert.equal(focused(), 'rotate-fullscreen');
+  setPortrait(false);
+  assert.equal(canvas.inert, false);
+  assert.equal(element('nyc-rotate').hidden, true);
+  assert.equal(focused(), 'canvas');
 });

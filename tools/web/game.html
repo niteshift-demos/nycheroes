@@ -58,10 +58,13 @@ $GODOT_HEAD_INCLUDE
 	.failure p { margin: .5rem 0; }
 	#canvas {
 		display: block; position: fixed; inset: 0; margin: 0; padding: 0; border: 0;
+	}
+	body.playing #canvas {
 		touch-action: none; user-select: none; -webkit-touch-callout: none;
 		-webkit-tap-highlight-color: transparent;
 	}
 	#canvas:focus-visible { outline: none; }
+	#canvas[inert] { visibility: hidden; }
 	body.playing { overflow: hidden; overscroll-behavior: none; }
 	#safe-area {
 		position: fixed; visibility: hidden; pointer-events: none;
@@ -69,7 +72,7 @@ $GODOT_HEAD_INCLUDE
 			env(safe-area-inset-bottom) env(safe-area-inset-left);
 	}
 	#nyc-rotate {
-		display: none; position: fixed; inset: 0; z-index: 100; overflow: auto;
+		position: fixed; inset: 0; z-index: 100; overflow: auto;
 		text-align: center;
 	}
 	#nyc-rotate h2 { margin: 0; font-size: 1.375rem; }
@@ -77,10 +80,6 @@ $GODOT_HEAD_INCLUDE
 	#nyc-rotate button {
 		min-height: 44px; padding: .5rem 1rem; border: 1px solid #9bdcfd; border-radius: .35rem;
 		background: #183651; color: #f4f6fb; font: inherit; cursor: pointer;
-	}
-	@media (orientation: portrait) {
-		.nyc-touch body.playing #canvas { visibility: hidden; }
-		.nyc-touch body.playing #nyc-rotate { display: grid; }
 	}
 </style>
 <noscript><style>#startup { display: none; }</style></noscript>
@@ -120,9 +119,9 @@ $GODOT_HEAD_INCLUDE
 		</div>
 	</main>
 </noscript>
-<section id="nyc-rotate" class="shell" aria-labelledby="rotate-title">
+<section id="nyc-rotate" class="shell" aria-labelledby="rotate-title" hidden>
 	<div class="panel">
-		<h2 id="rotate-title">Turn your device sideways to play</h2>
+		<h2 id="rotate-title" tabindex="-1">Turn your device sideways to play</h2>
 		<p id="ios-tip" hidden>For full screen, tap Share, then Add to Home Screen.</p>
 		<button id="rotate-fullscreen" type="button" hidden>Tap anywhere for full screen</button>
 	</div>
@@ -199,6 +198,9 @@ $GODOT_HEAD_INCLUDE
 	const request = root.requestFullscreen || root.webkitRequestFullscreen;
 	const canFullscreen = !!(request && (document.fullscreenEnabled || document.webkitFullscreenEnabled));
 	const isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+	const portrait = matchMedia('(orientation: portrait)');
+	const rotateOverlay = document.getElementById('nyc-rotate');
+	const rotateTitle = document.getElementById('rotate-title');
 	const rotateFullscreen = document.getElementById('rotate-fullscreen');
 	const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
 		|| (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -215,8 +217,21 @@ $GODOT_HEAD_INCLUDE
 		}
 	}
 
+	function syncGameView(focusOnStart = false) {
+		if (canvas.hidden) return;
+		const covered = touch && portrait.matches;
+		const wasCovered = !rotateOverlay.hidden;
+		rotateOverlay.hidden = !covered;
+		canvas.toggleAttribute('inert', covered);
+		document.body.classList.toggle('playing', !covered);
+		if (covered !== wasCovered || focusOnStart) {
+			const target = covered ? (canFullscreen ? rotateFullscreen : rotateTitle) : canvas;
+			target.focus({ preventScroll: true });
+		}
+	}
+
 	window.nycPage = {
-		setTouch(on) { touch = on; root.classList.toggle('nyc-touch', on); },
+		setTouch(on) { touch = on; syncGameView(); },
 		canFullscreen: () => canFullscreen,
 		isFullscreen,
 		armFullscreen() { armed = true; },
@@ -226,22 +241,25 @@ $GODOT_HEAD_INCLUDE
 				.map(value => parseFloat(value) || 0).join(',');
 		},
 	};
-	window.nycPage.setTouch(touch);
+	portrait.addEventListener('change', () => syncGameView());
 	const device = Math.min(screen.width, screen.height) < 600 ? 'phone' : 'tablet';
-	document.getElementById('rotate-title').textContent = `Turn your ${device} sideways to play`;
+	rotateTitle.textContent = `Turn your ${device} sideways to play`;
 	rotateFullscreen.hidden = !canFullscreen;
-	document.getElementById('nyc-rotate').addEventListener('click', enterFullscreen);
+	rotateOverlay.addEventListener('click', enterFullscreen);
 	document.getElementById('ios-tip').hidden = canFullscreen || !ios;
 
 	// Godot arms its fullscreen button on touch-down. The browser requires
 	// the actual fullscreen request to run inside a trusted user gesture.
 	canvas.addEventListener('touchend', () => {
+		if (!document.body.classList.contains('playing')) return;
 		if (armed || (touch && firstTap)) enterFullscreen();
 		firstTap = false;
 		armed = false;
 	}, true);
 	for (const eventName of ['gesturestart', 'dblclick', 'contextmenu', 'selectstart']) {
-		canvas.addEventListener(eventName, event => event.preventDefault(), { passive: false });
+		canvas.addEventListener(eventName, event => {
+			if (document.body.classList.contains('playing')) event.preventDefault();
+		}, { passive: false });
 	}
 
 	const startup = document.getElementById('startup');
@@ -305,9 +323,8 @@ $GODOT_HEAD_INCLUDE
 
 		canvas.hidden = false;
 		canvas.removeAttribute('aria-hidden');
-		document.body.classList.add('playing');
 		startup.hidden = true;
-		canvas.focus({ preventScroll: true });
+		syncGameView(true);
 	}
 
 	return start().catch(error => {
