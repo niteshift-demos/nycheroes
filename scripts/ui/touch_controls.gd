@@ -76,10 +76,11 @@ const FLOOR_SCALE := 0.75
 ## or the stick.
 const REACH_UP := 257.0
 const REACH_ACROSS := 184.0
-## On a screen narrower than this (a phone held upright) the top bar drops
-## below GameHud's health bar by HEALTH_ROW, since they'd share the row.
-const NARROW_WIDTH := 560.0
+## When the top bar can't fit beside GameHud's health bar (a phone held
+## upright, or a small one with notches) it drops HEALTH_ROW below it.
 const HEALTH_ROW := 52.0
+const BAR_GAP := 10.0
+const BAR_MARGIN := 12.0
 ## How long the "drag to look" hint stays up the first time (s).
 const HINT_TIME := 10.0
 const HINT_SETTING := "touch_hint_seen"
@@ -126,6 +127,9 @@ var safe_insets := Vector4.ZERO
 ## Where the top bar (speaker, full screen, CO-OP, gear) ends: GameHud's
 ## notices go under it.
 var top_bar_bottom := 54.0
+## The top bar is on a row of its own, below the health bar (GameHud then puts
+## "Thugs down" beside the bar, not under it).
+var top_bar_dropped := false
 
 var _font: Font
 var _buttons: Array[TouchButton] = []
@@ -262,9 +266,7 @@ func _touch_down(index: int, at: Vector2) -> void:
 		_press(button, index, at)
 	elif _in_stick_zone(at) and _stick_touch == -1:
 		_stick_touch = index
-		var reach := STICK_RADIUS + 6.0
-		_stick_center = Vector2(clampf(at.x, safe_insets.x + reach, size.x - safe_insets.z - reach),
-			clampf(at.y, reach, size.y - safe_insets.w - reach))
+		_stick_center = _clamp_to_safe_area(at)
 		_move_stick(at)
 	elif _look_touch == -1:
 		_look_touch = index
@@ -311,6 +313,13 @@ func _in_stick_zone(at: Vector2) -> bool:
 	return at.x > size.x * (1.0 - STICK_ZONE) if _left_handed else at.x < size.x * STICK_ZONE
 
 
+## Where the stick's center may be: its ring wholly inside the safe area.
+func _clamp_to_safe_area(point: Vector2) -> Vector2:
+	var reach := STICK_RADIUS + 6.0
+	return Vector2(clampf(point.x, safe_insets.x + reach, size.x - safe_insets.z - reach),
+		clampf(point.y, safe_insets.y + reach, size.y - safe_insets.w - reach))
+
+
 func _look(relative: Vector2) -> void:
 	_hint_left = 0.0
 	if not bool(Settings.get_value(HINT_SETTING, false)):
@@ -335,11 +344,13 @@ func _move_stick(at: Vector2) -> void:
 	var radius := STICK_RADIUS
 	var offset := at - _stick_center
 	if offset.length() > radius:
-		# The stick follows a thumb that slides past its rim.
-		_stick_center = at - offset.normalized() * radius
+		# The stick follows a thumb that slides past its rim, but stays whole
+		# on the screen, clear of notches: the thumb may go on into them.
+		_stick_center = _clamp_to_safe_area(at - offset.normalized() * radius)
 		offset = at - _stick_center
-	_stick_knob = at
-	_set_stick(offset / radius)
+	var pushed := offset.limit_length(radius)
+	_stick_knob = _stick_center + pushed  # (drawn inside the ring)
+	_set_stick(pushed / radius)
 	queue_redraw()
 
 
@@ -499,12 +510,21 @@ func _layout() -> void:
 		# overlay never reached the game.
 		_portrait = portrait
 		_release_all()
+	# The top bar (speaker, full screen, CO-OP, gear) sits right of GameHud's
+	# health bar; where that room is too narrow even for plain 44 px buttons,
+	# it drops to a row of its own below the health bar.
+	var edge_right := size.x - safe_insets.z - BAR_MARGIN
+	var room := edge_right - (safe_insets.x + GameHud.TOUCH_HUD_RIGHT) - 8.0
+	var show_fullscreen := _can_fullscreen and not _fullscreen
+	var bar := 44.0 * clampf(_setting_scale, 1.0, 1.3)
+	if _bar_width(bar, show_fullscreen) > room:
+		bar = 44.0
+	top_bar_dropped = _bar_width(bar, show_fullscreen) > room
+	var top := safe_insets.y + 10.0
+	if top_bar_dropped:
+		top += HEALTH_ROW
 	# The buttons grow with the setting, but not so far that FLY would reach
 	# the top bar or JUMP the stick on a small screen.
-	var top := safe_insets.y + 10.0
-	if size.x < NARROW_WIDTH:
-		top += HEALTH_ROW  # (GameHud's health bar owns the top left)
-	var bar := 44.0 * clampf(_setting_scale, 1.0, 1.3)
 	var bottom := size.y - safe_insets.w - MARGIN
 	var stick_width := 2.0 * STICK_RADIUS + 30.0 + MARGIN
 	var fit_up := (bottom - top - bar - 8.0) / REACH_UP
@@ -526,14 +546,14 @@ func _layout() -> void:
 	# and the speaker (they stay on the right for either hand: the stick and
 	# GameHud's notices own the left).
 	var bar_scale := bar / 44.0
-	var gap := 10.0
-	var options := Rect2(size.x - safe_insets.z - 12.0 - bar, top, bar, bar)
+	var gap := BAR_GAP
+	var options := Rect2(edge_right - bar, top, bar, bar)
 	(_by_id[&"options"] as TouchButton).rect = options
 	var coop := Rect2(options.position.x - gap - 84.0 * bar_scale, top, 84.0 * bar_scale, bar)
 	(_by_id[&"coop"] as TouchButton).rect = coop
 	var fullscreen: TouchButton = _by_id[&"fullscreen"]
 	fullscreen.rect = Rect2(coop.position.x - gap - bar, top, bar, bar)
-	fullscreen.shown = _can_fullscreen and not _fullscreen
+	fullscreen.shown = show_fullscreen
 	var left_of := fullscreen.rect.position.x if fullscreen.shown else coop.position.x
 	(_by_id[&"sound"] as TouchButton).rect = Rect2(left_of - gap - bar, top, bar, bar)
 	var stick_x := safe_insets.x + MARGIN + 30.0 + STICK_RADIUS
@@ -542,6 +562,13 @@ func _layout() -> void:
 	_stick_home = Vector2(stick_x, bottom - 20.0 - STICK_RADIUS)
 	top_bar_bottom = top + bar
 	queue_redraw()
+
+
+## The top bar's width with buttons `bar` px high: the gear, CO-OP (a pill
+## 84/44 of that wide), the speaker, and full screen where the page can.
+func _bar_width(bar: float, with_fullscreen: bool) -> float:
+	var buttons := 3 if with_fullscreen else 2
+	return buttons * (bar + BAR_GAP) + 84.0 * bar / 44.0
 
 
 ## An offset from PUNCH along the thumb's arc, scaled, and flipped for the

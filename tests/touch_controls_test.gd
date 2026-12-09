@@ -21,6 +21,7 @@ const SETTINGS_FILE := "user://touch_controls_test_settings.cfg"
 var _world: Game
 var _touch: TouchControls
 var _options: OptionsPanel
+var _coop: CoopPanel
 var _checks: Array[String] = []
 var _failed := 0
 
@@ -38,11 +39,14 @@ func _run() -> void:
 	_world._add_touch_controls(false)
 	_touch = _world.get_node("HUD/TouchControls")
 	_options = _world.get_node("HUD/OptionsPanel")
+	_coop = _world.get_node("HUD/CoopPanel")
 	await _wait(0.2)
 	_check_layouts()
 	_check_sizes()
 	_check_opacity()
+	_check_stick()
 	_check_options_rows()
+	await _check_panels()
 	_finish()
 
 
@@ -96,7 +100,7 @@ func _check_sizes() -> void:
 		var rect: Rect2 = _button(bar_id).rect
 		_check(rect.size.x >= 44.0 and rect.size.y >= 44.0, "%s on the top bar is at least 44 pixels (%s)" % [bar_id, rect.size])
 	Settings.set_value("touch_scale", 1.4)
-	for screen: Vector2 in [Vector2(844.0, 390.0), Vector2(640.0, 360.0), Vector2(390.0, 844.0), Vector2(360.0, 640.0)]:
+	for screen: Vector2 in [Vector2(844.0, 390.0), Vector2(667.0, 375.0), Vector2(640.0, 360.0), Vector2(393.0, 852.0), Vector2(390.0, 844.0), Vector2(360.0, 640.0)]:
 		var insets := Vector4(44.0, 0.0, 44.0, 21.0) if screen.x > screen.y else Vector4(0.0, 47.0, 0.0, 34.0)
 		for left in [false, true]:
 			Settings.set_value("touch_left_handed", left)
@@ -127,12 +131,44 @@ func _check_sizes() -> void:
 			var bar_left: float = (_button(&"sound") as TouchControls.TouchButton).rect.position.x
 			_check(fly.center.y - fly.radius >= bar_bottom or fly.center.x + fly.radius <= bar_left,
 				"%s: FLY clears the top bar" % label)
-			if screen.x < TouchControls.NARROW_WIDTH:
-				_check((_button(&"sound") as TouchControls.TouchButton).rect.position.y >= insets.y + TouchControls.HEALTH_ROW,
+			var sound_rect: Rect2 = (_button(&"sound") as TouchControls.TouchButton).rect
+			var gear_rect: Rect2 = (_button(&"options") as TouchControls.TouchButton).rect
+			if _touch.top_bar_dropped:
+				_check(sound_rect.position.y >= insets.y + TouchControls.HEALTH_ROW,
 					"%s: the top bar sits below GameHud's health bar" % label)
+			else:
+				_check(sound_rect.position.x >= insets.x + GameHud.TOUCH_HUD_RIGHT,
+					"%s: the top bar is right of GameHud's health bar and \"Thugs down\"" % label)
+			_check(gear_rect.end.x <= screen.x - insets.z and sound_rect.position.x >= insets.x and gear_rect.position.y >= insets.y,
+				"%s: the top bar is inside the safe area" % label)
 			_check(is_equal_approx(_touch.top_bar_bottom, bar_bottom), "%s: top_bar_bottom follows the bar" % label)
 	Settings.set_value("touch_left_handed", false)
 	Settings.set_value("touch_scale", 1.0)
+	_fit(Vector2(844.0, 390.0))
+
+
+## The stick's drawn ring and knob stay on the safe screen, however far the
+## thumb is dragged (into a notch, off the screen's edge), in both layouts.
+func _check_stick() -> void:
+	var insets := Vector4(44.0, 0.0, 44.0, 21.0)
+	_touch.started_by_touch = false
+	for left in [false, true]:
+		Settings.set_value("touch_left_handed", left)
+		_fit(Vector2(667.0, 375.0), insets)
+		var start := Vector2(60.0, 300.0) if not left else Vector2(600.0, 300.0)
+		_touch._touch_down(3, start)
+		_check(_touch._stick_touch == 3, "left-handed %s: a touch in the stick's zone grabs it" % left)
+		for target: Vector2 in [Vector2(0.0, 375.0), Vector2(-50.0, 100.0), Vector2(700.0, 380.0), Vector2(0.0, -40.0), Vector2(667.0, 0.0)]:
+			_touch._touch_drag(3, target, Vector2.ZERO)
+			var center: Vector2 = _touch._stick_center
+			var knob: Vector2 = _touch._stick_knob
+			var reach := TouchControls.STICK_RADIUS
+			var inside := Rect2(Vector2(insets.x, insets.y), Vector2(667.0 - insets.x - insets.z, 375.0 - insets.y - insets.w))
+			_check(inside.encloses(Rect2(center - Vector2.ONE * reach, Vector2.ONE * reach * 2.0)),
+				"left-handed %s: dragged to %s the ring stays in the safe area (%s)" % [left, target, center])
+			_check(knob.distance_to(center) <= reach + 0.01, "left-handed %s: and the knob stays in the ring (%s)" % [left, target])
+		_touch._touch_up(3, Vector2.ZERO)
+	Settings.set_value("touch_left_handed", false)
 	_fit(Vector2(844.0, 390.0))
 
 
@@ -158,6 +194,43 @@ func _check_options_rows() -> void:
 	_check(is_equal_approx(float(Settings.get_value("touch_scale", 1.0)), 1.3), "the size slider is saved")
 	_options.open()
 	_check(is_equal_approx(size_slider.value, 130.0), "and shown again when the menu reopens")
+	_options.close()
+
+
+## Options and Co-op fit the safe part of a phone's screen, upright and sideways,
+## and the Controls help names the stick's side.
+func _check_panels() -> void:
+	for screen: Vector2 in [Vector2(393.0, 852.0), Vector2(360.0, 640.0), Vector2(844.0, 390.0), Vector2(667.0, 375.0)]:
+		var insets := Vector4(44.0, 0.0, 44.0, 21.0) if screen.x > screen.y else Vector4(0.0, 47.0, 0.0, 34.0)
+		Device.simulated_safe_area = insets
+		var safe := Rect2(Vector2(insets.x, insets.y), screen - Vector2(insets.x + insets.z, insets.y + insets.w))
+		for panel: Control in [_options, _coop]:
+			panel.size = screen
+		_options.open()
+		_coop.visible = true
+		_options._show_page(3)
+		_options._fit()
+		_coop._fit_width()
+		for frame in 3:
+			await get_tree().process_frame
+			_options._fit()
+			_coop._fit_width()
+		await get_tree().process_frame
+		_coop.visible = false
+		for named: Array in [["Options", _options._panel], ["Co-op", _coop._panel]]:
+			var rect: Rect2 = (named[1] as Control).get_global_rect()
+			_check(safe.encloses(rect), "%dx%d: the %s panel is inside the safe area (%s in %s)" % [screen.x, screen.y, named[0], rect, safe])
+		var column: Control = _options._panel.get_child(0)
+		_check(column.get_combined_minimum_size().x <= _options._panel.size.x + 0.5,
+			"%dx%d: Options' contents are no wider than the panel" % [screen.x, screen.y])
+		_options.close()
+	Device.simulated_safe_area = Vector4.ZERO
+	Settings.set_value("touch_left_handed", true)
+	_options.open()
+	_check(_options._stick_side.text == "Right side", "the Controls help says the stick is on the right when mirrored")
+	Settings.set_value("touch_left_handed", false)
+	_options._left_handed.toggled.emit(false)
+	_check(_options._stick_side.text == "Left side", "and on the left again")
 	_options.close()
 
 

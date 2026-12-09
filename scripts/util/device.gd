@@ -66,9 +66,19 @@ static func touch_ui_scale() -> float:
 	return clampf(pixel_ratio(), 1.0, 4.0)
 
 
+## Notch insets to pretend (left, top, right, bottom, CSS pixels), for tests and
+## previews of a phone's notch (so does ?insets=L,T,R,B) on a screen that has none. Zero: ask the page.
+static var simulated_safe_area := Vector4.ZERO
+
+
 ## Space taken by notches and rounded corners at the screen's edges, in CSS
 ## pixels: (left, top, right, bottom).
 static func safe_area_css() -> Vector4:
+	if simulated_safe_area != Vector4.ZERO:
+		return simulated_safe_area
+	var pretend := LaunchOptions.get_floats("insets")  # ?insets=44,0,44,21
+	if pretend.size() == 4:
+		return Vector4(pretend[0], pretend[1], pretend[2], pretend[3])
 	if not _has_page():
 		return Vector4.ZERO
 	var parts := str(JavaScriptBridge.eval("nycPage.safeArea()", true)).split(",")

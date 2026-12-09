@@ -1880,7 +1880,22 @@ phone, in the phone's browser, at https://nycheroes.party.
   the first camera turn (`touch_hint_seen`). The fill is darker (50%) so
   white labels read over a bright sky, buttons give a 12 ms vibration where
   the phone can, and DOWN takes WEB's place while flying so the layout is
-  narrower and fits portrait. Tested by `tests/touch_controls_test.tscn`
+  narrower and fits portrait. The top bar sits right of GameHud's health bar
+  (with "Thugs down" under the bar), measured from the safe width
+  (`GameHud.TOUCH_HUD_RIGHT`): where that's too narrow even for 44 px
+  buttons it drops a row below the health bar (`top_bar_dropped`, "Thugs
+  down" then back beside the bar). The stick's ring and knob are clamped
+  to the safe area throughout a drag (the thumb may go on into a notch).
+  `?insets=L,T,R,B` pretends a notch's insets (CSS px) in the browser.
+  Options and Co-op fit the safe viewport upright and sideways
+  (`scripts/ui/panel_fit.gd`: the safe rect, width and height that keep a
+  centered panel clear of asymmetric insets, rows that stack when
+  narrow); Co-op scrolls when it's taller than the screen (it was 398 px,
+  over a 390 px phone), and the browser's text boxes over scrolled menus
+  hide until scrolled fully into view. The Controls help says "Right
+  side" when the layout is mirrored. `tests/touch_layout_preview.tscn`
+  renders the menus at a phone's size under a display (xvfb-run) for
+  looking at fit. Tested by `tests/touch_controls_test.tscn`
   (mirroring, sizes, 44 px floors, nothing off screen, overlapping or over
   the stick on four screen sizes with insets, opacity, the options rows).
 - **Detection** (`scripts/util/device.gd`): on when the browser's main

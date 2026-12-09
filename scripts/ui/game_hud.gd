@@ -19,6 +19,9 @@ const MAX_PLAYER_MARKERS := 8
 const EDGE_MARGIN := 48.0
 ## On touch screens, markers keep this far from the right edge, off the buttons.
 const TOUCH_BUTTONS_WIDTH := 100.0
+## On touch screens the health bar and "Thugs down" under it take this much of
+## the top left, from the left safe edge; TouchControls' top bar starts after.
+const TOUCH_HUD_RIGHT := 212.0
 const MARKER_COLOR := Color(1.0, 0.35, 0.25)
 ## Co-op notices show for this long (seconds).
 const NOTICE_TIME := 6.0
@@ -94,7 +97,10 @@ func _draw() -> void:
 	var fill := Color(0.85, 0.15, 0.12).lerp(Color(0.2, 0.8, 0.3), health)
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * health, bar.size.y)), fill)
 	_text(bar.position + Vector2(0.0, -8.0), "HEALTH", 14)
-	_text(Vector2(bar.end.x + 24.0, bar.end.y - 2.0), "Thugs down: %d" % Combat.defeated_count, 18)
+	var thugs_at := Vector2(bar.end.x + 24.0, bar.end.y - 2.0)
+	if touch_controls and not touch_controls.top_bar_dropped:
+		thugs_at = Vector2(bar.position.x, bar.end.y + 20.0)  # (under the bar: the top bar takes the row's right)
+	_text(thugs_at, "Thugs down: %d" % Combat.defeated_count, 18)
 	if hero.mode.name == &"KnockedOut":
 		_text(Vector2(size.x * 0.5 - 110.0, size.y * 0.35), "KNOCKED OUT", 40, MARKER_COLOR)
 	_draw_coop_status()
