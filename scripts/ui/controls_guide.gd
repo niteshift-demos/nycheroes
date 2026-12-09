@@ -24,11 +24,13 @@ const PROMPTS: Array[Array] = [
 ]
 const HELP_ROUTES: Array[String] = [
 	"H for controls or to skip",
-	"Options gear → Controls to skip",
-	"Start → Controls to skip",
+	"Gear menu, then Controls to skip",
+	"Start, then Controls to skip",
 ]
 const CARD_WIDTH := 350.0
 const MARGIN := 12.0
+## The touch action buttons reach this far in from the right edge.
+const TOUCH_CLEARANCE := 188.0
 
 var hero: Hero
 var touch_controls: TouchControls
@@ -52,7 +54,8 @@ func _ready() -> void:
 	process_physics_priority = 10  # after the local Hero consumes HeroInput
 	_build()
 	resized.connect(_fit)
-	_card.resized.connect(_fit)
+	# The wrapped labels recalculate their minimum height after layout.
+	_card.minimum_size_changed.connect(func() -> void: _fit.call_deferred())
 	if auto_start and not bool(Settings.get_value(SEEN_KEY, false)):
 		replay()
 	_refresh()
@@ -141,11 +144,13 @@ func _fit() -> void:
 	var safe := touch_controls.safe_insets if touch_controls else Vector4.ZERO
 	var left := safe.x + MARGIN
 	var right := size.x - safe.z - MARGIN
-	var width := minf(CARD_WIDTH, maxf(0.0, right - left))
+	var edge := right - TOUCH_CLEARANCE if touch_controls else right
+	var width := minf(CARD_WIDTH, maxf(0.0, edge - left))
 	_card.size = Vector2(width, 0.0)
-	# Below the top controls on phones and clear of the center of play.
+	# Below the top controls on phones and clear of the action buttons.
 	var top := safe.y + 88.0 if touch_controls else MARGIN
-	_card.position = Vector2(floorf((left + right - width) * 0.5), top)
+	var centered := (left + right - width) * 0.5
+	_card.position = Vector2(floorf(minf(centered, edge - width)), top)
 
 
 func _build() -> void:

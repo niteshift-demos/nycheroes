@@ -2341,8 +2341,8 @@ deployed); in a computer's browser the co-op menu links to it.
   map keeps the menu open and says so. Then graphics quality (Auto, Low, Medium, High; a note says
   what Auto is on this device), time of day (dawn, day, dusk, night, as T
   steps through them; at once while paused), full screen (desktop, and
-  browsers that can: not iPhones), "Show FPS and stats" (off by default;
-  `?stats` shows it for the session) and "Join the public game automatically"
+  browsers that can: not iPhones), "Show FPS and stats" (off by default,
+  with `?stats` to show it for the session) and "Join the public game automatically"
   (stored as `online_public`, default on, for co-op's automatic joining).
   Sound: Master, Effects and Ambience volumes (squared on the way to the
   buses, so half way is -12 dB) and the sound switch (N). Controls: look

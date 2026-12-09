@@ -76,10 +76,10 @@ const TOUCH_HELP: Array[Array] = [
 const GAMEPAD_HELP: Array[Array] = [
 	["Left stick", "move"],
 	["Right stick", "look around"],
-	["X", "punch; in the air, a dive attack (push the left stick forward to cancel)"],
-	["A", "jump; hold for a super jump"],
+	["X", "punch or dive in the air (push the left stick forward to cancel a dive)"],
+	["A", "jump (hold for a super jump)"],
 	["Left bumper, L3", "super speed"],
-	["Y", "fly; A and B go up and down"],
+	["Y", "fly (A goes up, B goes down)"],
 	["Right trigger", "web swing (hold)"],
 	["Start", "open Options"],
 ]
