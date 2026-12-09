@@ -35,7 +35,7 @@ const SETUP_JS := """
 	var api = { el: el, onInput: null, onEnter: null, onCancel: null, onTab: null, upper: true };
 	// (A moment later: from a Tab keydown, the browser's own move of focus would come after.)
 	api.focus = function () { setTimeout(function () { el.focus(); }, 0); };
-	api.show = function (x, y, w, h, fontSize, value, placeholder, maxLength, upper, label) {
+	api.show = function (x, y, w, h, fontSize, value, placeholder, maxLength, upper, label, reset) {
 		el.setAttribute('aria-label', label || placeholder || 'Text');
 		api.upper = upper !== false;
 		el.style.textTransform = api.upper ? 'uppercase' : 'none';
@@ -47,7 +47,8 @@ const SETUP_JS := """
 		el.style.fontSize = fontSize + 'px';
 		el.placeholder = placeholder;
 		el.maxLength = maxLength;
-		if (el.style.display === 'none') el.value = value;
+		// A new owner starts from its own text; the same one moving keeps what's typed.
+		if (reset || el.style.display === 'none') el.value = value;
 		el.style.display = 'block';
 	};
 	api.hide = function () {
@@ -67,7 +68,7 @@ const SETUP_JS := """
 		// Korean keyboards) isn't a submit; keyCode 229 is Safari's way of
 		// saying so.
 		if (e.isComposing || e.keyCode === 229) return;
-		if (e.key === 'Tab') {
+		if (e.key === 'Tab' && api.onTab) {
 			e.preventDefault();
 			el.blur();
 			if (api.onTab) api.onTab(e.shiftKey);
@@ -94,7 +95,8 @@ const SETUP_JS := """
 """
 
 signal cancelled
-## Tab (backwards: with Shift) was pressed in the box; it has let go of focus.
+## Tab (backwards: with Shift) was pressed in the box, when `handles_tab`; it
+## has let go of focus.
 signal tabbed(backwards: bool)
 
 var line_edit: LineEdit
@@ -102,6 +104,10 @@ var line_edit: LineEdit
 var capitals := true
 ## What a screen reader calls the box (the placeholder when empty).
 var label := ""
+## Whether Tab in the box is passed on (`tabbed`) instead of left to the
+## browser, which would move focus off the game. Only for boxes whose owner
+## has somewhere to take it.
+var handles_tab := false
 
 var _api: JavaScriptObject
 var _input_callback: JavaScriptObject
@@ -151,15 +157,16 @@ func _process(_delta: float) -> void:
 	_shown = true
 	_shown_rect = rect
 	# (The box is shared: what's typed in it is this one's while it shows.)
+	var new_owner := _owner != self
 	_owner = self
 	_api.onInput = _input_callback
 	_api.onEnter = _enter_callback
 	_api.onCancel = _cancel_callback
-	_api.onTab = _tab_callback
+	_api.onTab = _tab_callback if handles_tab else null
 	# 16 px or more, or iPhones zoom the page in on the box.
 	var font_size := maxf(16.0, line_edit.get_theme_font_size("font_size") * to_screen.get_scale().y / ratio)
 	_api.show(rect.position.x, rect.position.y, rect.size.x, rect.size.y, font_size,
-		line_edit.text, line_edit.placeholder_text, line_edit.max_length, capitals, label)
+		line_edit.text, line_edit.placeholder_text, line_edit.max_length, capitals, label, new_owner)
 
 
 func _on_input(args: Array) -> void:

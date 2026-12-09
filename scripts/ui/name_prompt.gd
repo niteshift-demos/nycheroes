@@ -128,6 +128,7 @@ func use_touch_layout() -> void:
 		field.capitals = false
 		field.label = "Hero name"
 		field.cancelled.connect(_cancel_pressed)
+		field.handles_tab = true
 		field.tabbed.connect(_tab_from_field)
 		add_child(field)
 

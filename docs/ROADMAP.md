@@ -335,6 +335,12 @@ peer can drive one later. Nearby tiles get collision.
     Shift+Tab pass between the phone's text box and the buttons (the
     LineEdit lets go of focus so Godot's IME box doesn't take it back),
     and Cancel on Change name reopens the co-op menu on that button.
+    TouchControls counts the name prompt as a menu, so its taps (a tip
+    outside the box, Play) reach it. The shared browser text box starts
+    from the new field's text whenever its owner changes (a Room code
+    never inherits what was typed as a name), and Tab is only passed on
+    by boxes that ask (`WebTextField.handles_tab`); the others keep the
+    browser's.
     `tests/name_prompt_test.tscn`.
   - **Who runs the thugs (host load):** with the host running every thug
     and loading the streets around every hero, players spread across the

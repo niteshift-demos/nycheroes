@@ -91,6 +91,8 @@ var hero: Hero
 var camera_rig: ThirdPersonCamera
 var coop_panel: CoopPanel
 var options_panel: OptionsPanel
+## The name prompt, a menu too (found beside this in the HUD).
+var name_prompt: NamePrompt
 ## Turned on by a touch: Godot's mouse emulation stays on until that first
 ## finger lifts, so the mouse press it made is released too.
 var started_by_touch := false
@@ -153,6 +155,10 @@ func _ready() -> void:
 	coop_panel.toggled.connect(_on_menu_toggled)
 	if options_panel:
 		options_panel.toggled.connect(_on_menu_toggled)
+	name_prompt = get_parent().get_node_or_null("NamePrompt") as NamePrompt
+	if name_prompt:
+		name_prompt.toggled.connect(_on_menu_toggled)
+		visible = not _menu_open()  # (it may be up already, the first time)
 	_read_look_settings()
 	Settings.changed.connect(func(key: String) -> void:
 		if key in ["look_touch", "invert_y"]:
@@ -388,7 +394,8 @@ func _on_menu_toggled(open: bool) -> void:
 
 
 func _menu_open() -> bool:
-	return coop_panel.visible or (options_panel != null and options_panel.visible)
+	return coop_panel.visible or (options_panel != null and options_panel.visible) \
+		or (name_prompt != null and name_prompt.visible)
 
 
 ## Labels and which buttons show follow what the hero is doing.
