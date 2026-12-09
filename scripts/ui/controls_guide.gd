@@ -148,7 +148,7 @@ func _fit() -> void:
 	var width := minf(CARD_WIDTH, maxf(0.0, edge - left))
 	_card.size = Vector2(width, 0.0)
 	# Below the top controls on phones and clear of the action buttons.
-	var top := safe.y + 88.0 if touch_controls else MARGIN
+	var top := safe.y + 58.0 if touch_controls else MARGIN
 	var centered := (left + right - width) * 0.5
 	_card.position = Vector2(floorf(minf(centered, edge - width)), top)
 
@@ -161,12 +161,12 @@ func _build() -> void:
 	style.border_color = Color("#54647d")
 	style.set_border_width_all(1)
 	style.set_corner_radius_all(8)
-	style.set_content_margin_all(MARGIN)
+	style.set_content_margin_all(10.0)
 	_card.add_theme_stylebox_override("panel", style)
 	add_child(_card)
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_theme_constant_override("separation", 4)
+	column.add_theme_constant_override("separation", 2)
 	_card.add_child(column)
 	_heading = _label(16, Color("#ffdf9e"))
 	_prompt = _label(16, Color.WHITE)
