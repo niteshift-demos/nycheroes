@@ -2398,6 +2398,26 @@ deployed); in a computer's browser the co-op menu links to it.
   moved in. Pointer lock can't be checked there (headless Chrome never
   grants it). The other tests pass as before.
 
+## Crime alerts and waypoints
+
+- The scanner reports muggings, storefront robberies and car chases roughly
+  85–215 m from the hero. It reads the paired street names from a real
+  signpost, puts encounters on streamed sidewalks, and uses a storefront
+  sign or a driving lane to choose the robbery or pursuit site.
+- The scanner shows cross streets, a compass bearing and distance, with an
+  on-screen diamond or edge arrow and an amber beam visible from above.
+  Approaching a chase starts a short pursuit along the lane. The cars stop
+  near the fight. Existing movement and attack controls work on keyboard,
+  controller and touch. The scanner clears once the last dispatched thug
+  goes down.
+- In co-op the player who starts the call shares its world position, cross
+  streets, phase and remaining count reliably, including with late joiners.
+  Nearby players can approach and fight together using the existing synced
+  heroes, thugs and hit reports. If the issuing player leaves, their alert
+  clears and the existing thug handover rules apply to the fight. Unsigned
+  areas may wait until the hero gets back to a named intersection. Pursuit
+  cars follow a scripted route and are separate from ordinary traffic.
+
 ## Constraints
 
 - **Browser first, WebGL 2.** Godot web builds use the Compatibility renderer;
@@ -2499,7 +2519,10 @@ deployed); in a computer's browser the co-op menu links to it.
   `TURN_KEY_ID` / `TURN_KEY_API_TOKEN` (for `wrangler dev`, in
   `tools/cloudflare/.dev.vars`, gitignored); $0.05/GB after 1,000 GB free.
 - Tests (headless): `godot --headless --path . res://tests/hero_moves_test.tscn`,
-  `res://tests/combat_test.tscn`, `res://tests/streaming_test.tscn`,
+  `res://tests/combat_test.tscn`, `res://tests/crime_alerts_test.tscn`
+  (signed locations, all three calls, moving chase waypoint, origin shifts,
+  and a late joiner resolving the shared call over ENet),
+  `res://tests/streaming_test.tscn`,
   `res://tests/coop_test.tscn`, `res://tests/coop_migration_test.tscn`,
   `res://tests/coop_reconnect_test.tscn` and
   `res://tests/coop_public_test.tscn` (they run the signaling server, so
@@ -2527,6 +2550,8 @@ deployed); in a computer's browser the co-op menu links to it.
   free camera, `?spawn=x,y,z,yaw` hero start, `?stats` the stats text
   (also on phones) and console stats, `?quality=low|medium|high`,
   `?mute=1|0`, `?touch=1|0`, `?time=HH:MM`, `?peds=N`, `?gangs=N`, `?traffic=N`, `?trains=N` (0: none), `?demo` / `?demo=fight` / `?demo=city` / `?demo=new` scripted tours for videos,
+  `?demo=crimes` the scripted scanner and pursuit tour, `?crimes=0` disables
+  automatic local dispatches,
   `?host` / `?join=CODE` co-op (a private game), `?solo=1` play alone (no
   public game), `?public=1` join the public game even headless or from a
   script (headless Chrome), `?signal=wss://...` signaling server
