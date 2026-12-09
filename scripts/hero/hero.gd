@@ -51,6 +51,10 @@ var remote_grounded := false
 var remote_in_water := false
 ## Height of the water surface around the hero: a raised lake's, or sea level (0).
 var water_level := 0.0
+## XP level (HeroProgress keeps ours; for a copy, PlayerSync sets it, 0 until known).
+var level := 1
+## Our hero's XP and upgrades (null for copies and before Game sets it up).
+var progress: HeroProgress
 
 # Input edges for this tick, worked out from `input`.
 var jump_pressed := false
@@ -197,6 +201,13 @@ func take_hit(damage: float, push: Vector3) -> void:
 	hurt.emit(damage)
 	if health <= 0.0:
 		set_mode(&"KnockedOut")
+
+
+## Rewards the player with XP (shown as "+amount XP  reason"). Other mechanics
+## call this; copies of other players' heroes ignore it.
+func award_xp(amount: int, reason := "") -> void:
+	if progress:
+		progress.award_xp(amount, reason)
 
 
 ## The surface of a raised lake just above or below the hero, else sea level.

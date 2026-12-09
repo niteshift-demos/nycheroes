@@ -17,6 +17,8 @@ signal danger(world_position: Vector3, radius: float)
 ## A heavy impact, for camera shake. Strength is 0..1.
 signal impact(position: Vector3, strength: float)
 signal thug_defeated(thug: Thug)
+## Our hero hit a thug (just before the hit lands), for XP and combos (HeroProgress).
+signal hero_hit_thug(thug: Thug)
 
 ## Physics layers (bit values): 1 world, 2 heroes, 3 npcs, 4 ragdolls (and
 ## 5 water, CityStreamer.WATER_LAYER; 6 trains, Trains.COLLISION_LAYER).
@@ -179,6 +181,7 @@ func _hit_thugs(hits: Array) -> void:
 	var reports := {}  # player number -> [net id, damage, push, launch] each
 	for hit: Array in hits:
 		var thug: Thug = hit[0]
+		hero_hit_thug.emit(thug)
 		if thug.puppet:
 			reports.get_or_add(thug.run_by, []).append([thug.net_id, hit[1], hit[2], hit[3]])
 		else:
