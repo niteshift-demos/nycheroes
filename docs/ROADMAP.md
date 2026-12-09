@@ -2462,7 +2462,11 @@ deployed); in a computer's browser the co-op menu links to it.
   them in mid-air (between two ticks) both pick them up; a carried
   civilian rides in the arms, is put down by a knockout and picked up
   again; handing over counts, heals and sets the toast; a rescue survives a
-  floating-origin shift; the co-op state round-trips and refuses junk.
+  floating-origin shift; the co-op state round-trips and refuses junk; no
+  ledge is taken over a setback. `tests/rescue_coop_test.tscn` hosts a game and
+  joins a second one over ENet: the joined game shows a puppet of the host's
+  civilian on the ledge, falling, carried and cheering, and hears of the
+  rescue.
   Sounds are the sound bank's (scream, the hero's powerup, body fall); a
   proper crowd cheer would need a new sound.
 - **Left:** the water: a civilian stranded in the sea or a lake, to pick up
@@ -2583,8 +2587,9 @@ deployed); in a computer's browser the co-op menu links to it.
   players far off cost a host's frames, physics and memory),
   `res://tests/audio_test.tscn`, `res://tests/options_test.tscn` (the
   options menu and the settings, with a settings file of its own),
-  `res://tests/rescue_test.tscn` (civilian rescues on a made-up block; no
-  tiles needed) and `res://tests/address_test.tscn` (the Go to box: the projection against
+  `res://tests/rescue_test.tscn` and `res://tests/rescue_coop_test.tscn`
+  (civilian rescues on a made-up block, alone and between two games; no
+  tiles needed, the second runs the signaling server) and `res://tests/address_test.tscn` (the Go to box: the projection against
   pyproj's, then the hero sent to the Empire State Building lands on its
   sidewalk facing it; `--online` tries the real searches too) and
   `res://tests/traffic_test.tscn` (75 s of
