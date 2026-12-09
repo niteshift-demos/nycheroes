@@ -9,11 +9,14 @@ var stick := Vector2.ZERO
 var move := Vector3.ZERO
 ## Where the camera looks (unit vector, world space). Flight and webs follow it.
 var aim := Vector3.FORWARD
+## Position behind the view reticle; scripted inputs may aim from the hand instead.
+var aim_origin_world := Vector3.INF
 ## Climb/descend while flying: +1 up, -1 down.
 var vertical := 0.0
 var jump_held := false
 var sprint_held := false
 var web_held := false
+var web_shot_held := false
 var attack_held := false
 ## One-shot: set by the input source, cleared by the hero after it's handled.
 var fly_toggle_pressed := false
@@ -26,5 +29,7 @@ func clear() -> void:
 	jump_held = false
 	sprint_held = false
 	web_held = false
+	web_shot_held = false
+	aim_origin_world = Vector3.INF
 	attack_held = false
 	fly_toggle_pressed = false

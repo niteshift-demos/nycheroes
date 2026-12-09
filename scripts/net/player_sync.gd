@@ -37,6 +37,8 @@ const GROUNDED := 1
 const FROZEN := 2
 const CHARGING := 4
 const IN_WATER := 8
+const WEB_ZIP := 16
+const WEB_YANK := 32
 ## Joining players appear this far to the side of the host's hero (meters).
 const JOIN_SPACING := 3.0
 
@@ -112,9 +114,14 @@ func _encode(source: Hero) -> Array:
 	var swing := source.get_mode(&"Swing") as SwingMode
 	var flags := (GROUNDED if source.is_on_floor() else 0) | (FROZEN if source.frozen else 0) \
 		| (CHARGING if on_foot.charging else 0) | (IN_WATER if source.is_in_water() else 0)
+	var zip := source.mode.name == &"WebZip"
+	var yank := source.web_zip.yank_time > 0.0
+	flags |= (WEB_ZIP if zip else 0) | (WEB_YANK if yank else 0)
+	# Keep the existing snapshot shape. Older clients can still draw the zip as flight.
+	var endpoint := source.web_zip.line_world if zip or yank else WorldOrigin.to_world(swing.web_point)
 	return [Time.get_ticks_msec(), source.world_position(), source.velocity, source.facing,
-		MODES.find(source.mode.name), flags, on_foot.charge, source.health, source.hurt_time,
-		melee.step, melee.punch_id, WorldOrigin.to_world(swing.anchor), WorldOrigin.to_world(swing.web_point)]
+		MODES.find(&"Flight" if zip else source.mode.name), flags, on_foot.charge, source.health, source.hurt_time,
+		melee.step, melee.punch_id, WorldOrigin.to_world(swing.anchor), endpoint]
 
 
 ## Moves a copy to where its player's hero was a moment ago.
@@ -131,8 +138,9 @@ func _follow(copy: Hero, snapshots: SnapshotBuffer) -> void:
 	copy.global_position = WorldOrigin.to_local((older[1] as Vector3).lerp(newer[1], weight))
 	copy.velocity = (older[2] as Vector3).lerp(newer[2], weight)
 	copy.facing = lerp_angle(older[3], newer[3], weight)
-	copy.set_mode(MODES[clampi(latest[4], 0, MODES.size() - 1)], false)
 	var flags: int = latest[5]
+	copy.set_mode(&"WebZip" if flags & WEB_ZIP else MODES[clampi(latest[4], 0, MODES.size() - 1)], false)
+	copy.web_zip.yank_time = 1.0 if flags & WEB_YANK else 0.0
 	copy.remote_grounded = flags & GROUNDED != 0
 	copy.frozen = flags & FROZEN != 0
 	copy.remote_in_water = flags & IN_WATER != 0
@@ -146,7 +154,13 @@ func _follow(copy: Hero, snapshots: SnapshotBuffer) -> void:
 	melee.punch_id = latest[10]
 	var swing := copy.get_mode(&"Swing") as SwingMode
 	swing.anchor = WorldOrigin.to_local((older[11] as Vector3).lerp(newer[11], weight))
-	swing.web_point = WorldOrigin.to_local((older[12] as Vector3).lerp(newer[12], weight))
+	# Blend only inside one kind of shot so a new web never sweeps in from a previous anchor.
+	var web_flags := WEB_ZIP | WEB_YANK
+	var endpoint: Vector3 = latest[12]
+	if older[5] & web_flags == newer[5] & web_flags:
+		endpoint = (older[12] as Vector3).lerp(newer[12], weight)
+	copy.web_zip.line_world = endpoint
+	swing.web_point = WorldOrigin.to_local(endpoint)
 	if copy.remote_grounded and not was_grounded:
 		copy.landed.emit(fall_speed)
 

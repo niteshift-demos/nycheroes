@@ -26,6 +26,7 @@ const POSITION_TOLERANCE := 0.5
 var _role := "host"
 var _port := DEFAULT_PORT
 var _room := ""
+var _web_target: Thug
 var _server := SignalingServer.new()
 var _world: Node
 var _hero: Hero
@@ -139,6 +140,9 @@ func _client_steps() -> Array[Dictionary]:
 			func() -> bool: return _time > 1.0),
 		_step("the host's thugs show up", 20.0, Callable(), func() -> bool:
 			return _standing_thugs().size() >= 3),
+		_step("a web yank staggers a thug run by the host", 8.0, Callable(), func() -> bool:
+			return is_instance_valid(_web_target) and _web_target.puppet and _web_target.anim_index == Thug.ANIMATIONS.find(&"Hit_Chest") \
+				and is_equal_approx(_web_target.anim_speed, 0.75) and is_equal_approx(_web_target.health, 100.0)),
 		_step("the host's thugs hurt our hero", 20.0, Callable(), func() -> bool:
 			return _hero.health < Hero.MAX_HEALTH),
 		_step("our punches take them down", 45.0, Callable(), func() -> bool:
@@ -168,6 +172,9 @@ func _physics_process(delta: float) -> void:
 		_begin(0)
 	var step := _steps[_index]
 	_time += delta
+	_hero.input.web_shot_held = false
+	if step.name == "a web yank staggers a thug run by the host":
+		_aim_web_at_thug()
 	if step.name in ["our punches take them down", "go up to it; our punches (applied by their game) take it down"]:
 		_punch_nearest_thug()
 	var done: bool = step.until.call() if step.until.is_valid() else _time >= step.seconds
@@ -230,6 +237,21 @@ func _other_id() -> int:
 
 func _standing_thugs() -> Array[Thug]:
 	return Combat.thugs.filter(func(thug: Thug) -> bool: return not thug.is_down())
+
+
+## The client drives the actual aimed input and then waits for the runner's
+## hit animation snapshot. A local prediction alone cannot pass the check.
+func _aim_web_at_thug() -> void:
+	if not is_instance_valid(_web_target):
+		var thugs := _standing_thugs()
+		if thugs.is_empty():
+			return
+		var hand := _hero.global_position + Vector3.UP * WebZipMode.HAND_HEIGHT
+		thugs.sort_custom(func(a: Thug, b: Thug) -> bool:
+			return hand.distance_squared_to(a.body_center()) < hand.distance_squared_to(b.body_center()))
+		_web_target = thugs[0]
+	_hero.input.aim = (_hero.global_position + Vector3.UP * WebZipMode.HAND_HEIGHT).direction_to(_web_target.body_center())
+	_hero.input.web_shot_held = fmod(_time, 1.05) > 0.25 and fmod(_time, 1.05) < 0.38
 
 
 ## Keeps tapping attack, turned toward the nearest standing thug.

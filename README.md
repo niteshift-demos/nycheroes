@@ -34,13 +34,14 @@ Windows and Mac versions are on the site's download page.
 | Descend | C | B |
 | Sprint / super speed | Shift | L3 or left bumper |
 | Toggle flight | F | Y |
-| Web | E or right mouse | Right trigger |
+| Web swing | E or right mouse | Right trigger |
+| Aim and fire a web yank / zip | Q | Right bumper |
 | Attack | Left mouse | X |
 | Co-op menu | M | |
 | Hero and options | O or Esc | |
 | Time of day | T | |
 
-Phones and tablets get touch controls.
+Phones and tablets get touch controls. Aim with the look area and tap **ZIP** to yank a thug or zip to a wall or roof.
 
 ## Running it locally
 
