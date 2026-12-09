@@ -73,6 +73,11 @@ func physics_update(delta: float) -> StringName:
 		_fall(delta)
 	var intended := hero.velocity
 	hero.move_and_slide()
+	if (hero.get_mode(&"WallRun") as WallRunMode).try_start(intended):
+		charging = false
+		charge = 0.0
+		_air_time = coyote_time
+		return &"WallRun"
 	var before := hero.global_position.y
 	if LedgeClimb.climb(hero, intended, delta):  # curbs
 		hero.eased_step(hero.global_position.y - before)

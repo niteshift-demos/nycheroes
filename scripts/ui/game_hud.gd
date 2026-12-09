@@ -97,6 +97,11 @@ func _draw() -> void:
 	_text(Vector2(bar.end.x + 24.0, bar.end.y - 2.0), "Thugs down: %d" % Combat.defeated_count, 18)
 	if hero.mode.name == &"KnockedOut":
 		_text(Vector2(size.x * 0.5 - 110.0, size.y * 0.35), "KNOCKED OUT", 40, MARKER_COLOR)
+	var wall := hero.mode as WallRunMode
+	if wall and not hero.frozen:
+		var prompt := "ROOF VAULT" if wall.vaulting else "WALL RUN   •   Jump to kick off"
+		var width := _font.get_string_size(prompt, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 20).x
+		_text(Vector2((size.x - width) * 0.5, size.y * 0.79), prompt, 20, MARKER_COLOR)
 	_draw_coop_status()
 	if city and city.photo_count > 0:
 		var width := _font.get_string_size(AERIAL_CREDIT, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12).x

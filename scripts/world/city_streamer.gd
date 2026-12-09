@@ -967,6 +967,8 @@ func _add_tile_surface(tile: Tile, node: Node3D, surface: Dictionary) -> void:
 	if body:
 		var shape := CollisionShape3D.new()
 		shape.shape = _collision_shape(surface, instance.mesh)
+		if is_buildings or surface.kind in [CityTileDecoder.SURFACE_LANDMARKS, CityTileDecoder.SURFACE_CHURCHES]:
+			shape.set_meta(WallRunMode.FACADE_META, true)
 		body.add_child(shape)
 
 

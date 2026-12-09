@@ -204,6 +204,8 @@ func _footsteps(delta: float) -> void:
 	var stepping := hero.mode.name == &"OnFoot" and (hero.grounded() or swimming) and hero.horizontal_speed() > 0.6
 	var animation: StringName = _animation.assigned_animation if _animation else &""
 	var length := _animation.current_animation_length if _animation else 0.0
+	var wall := hero.mode as WallRunMode
+	stepping = stepping or (wall != null and not wall.vaulting)
 	if not stepping or not STEPS.has(animation) or length <= 0.0:
 		_step_animation = &""
 		return
@@ -220,6 +222,9 @@ func _footsteps(delta: float) -> void:
 
 func _step(swimming: bool) -> void:
 	var at := hero.global_position
+	if hero.mode is WallRunMode:
+		GameAudio.play(&"step_concrete", at + Vector3.UP * 0.7, -4.0, 1.15)
+		return
 	if swimming:
 		GameAudio.play(&"swim", at)
 		return
@@ -257,6 +262,8 @@ func _mode_changed(from: StringName, to: StringName) -> void:
 			GameAudio.play(&"thwip", at + Vector3.UP * SwingMode.HAND_HEIGHT)
 			if randf() < 0.5:
 				GameAudio.play(&"creak", at + Vector3.UP * SwingMode.HAND_HEIGHT, -3.0)
+		&"WallRun":
+			GameAudio.play(&"debris", at + Vector3.UP, -10.0, 1.2)
 		&"Dive":
 			GameAudio.play(&"dive", at)
 		&"Flight":
@@ -266,6 +273,8 @@ func _mode_changed(from: StringName, to: StringName) -> void:
 			GameAudio.play(&"hero_hurt", at + Vector3.UP, 3.0, 0.9)
 	if from == &"Swing" and to != &"Dive":
 		GameAudio.play(&"web_release", at + Vector3.UP * SwingMode.HAND_HEIGHT)
+	elif from == &"WallRun" and to == &"OnFoot" and hero.velocity.y > 9.0:
+		GameAudio.play(&"jump", at, -2.0, 1.1)
 	elif from == &"KnockedOut":
 		GameAudio.play(&"powerup", at)
 

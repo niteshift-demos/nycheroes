@@ -36,6 +36,21 @@ Running, 60 m/s super speed, charged super jumps (~100 m), flight up to
 the hero is driven by a plain input object per physics tick so a network
 peer can drive one later. Nearby tiles get collision.
 
+### Wall running and climbing
+
+- Sprint into a nearby building facade and keep Sprint on. Steer into the
+  wall to climb or steer along it to run across. The approach speed sets
+  the wall-run pace. Jump kicks the hero back into the air, and releasing
+  Sprint or steering away drops them. A clear, walkable roof vaults
+  automatically while climbing into its edge. Sharp corners and gaps break
+  contact.
+- The touch SPEED toggle and JUMP button work with the movement stick.
+  The wall-run pose, concrete steps, and dust use existing game assets.
+- Wall runs use collision shapes for near-tile buildings, landmarks and
+  churches. The local hero owns movement and roof checks. Co-op snapshots
+  carry the facade normal and vault state along with the usual position,
+  velocity and facing so peers can draw and hear the traversal.
+
 ## 3. Street fights (done)
 
 - Pedestrians walk real sidewalk lanes (traced from street data), run from
@@ -2500,6 +2515,8 @@ deployed); in a computer's browser the co-op menu links to it.
   `tools/cloudflare/.dev.vars`, gitignored); $0.05/GB after 1,000 GB free.
 - Tests (headless): `godot --headless --path . res://tests/hero_moves_test.tscn`,
   `res://tests/combat_test.tscn`, `res://tests/streaming_test.tscn`,
+  `res://tests/wall_run_test.tscn` (facade entry, steering, jumping,
+  roof clearance, origin shifts and co-op pose snapshots),
   `res://tests/coop_test.tscn`, `res://tests/coop_migration_test.tscn`,
   `res://tests/coop_reconnect_test.tscn` and
   `res://tests/coop_public_test.tscn` (they run the signaling server, so
@@ -2527,6 +2544,7 @@ deployed); in a computer's browser the co-op menu links to it.
   free camera, `?spawn=x,y,z,yaw` hero start, `?stats` the stats text
   (also on phones) and console stats, `?quality=low|medium|high`,
   `?mute=1|0`, `?touch=1|0`, `?time=HH:MM`, `?peds=N`, `?gangs=N`, `?traffic=N`, `?trains=N` (0: none), `?demo` / `?demo=fight` / `?demo=city` / `?demo=new` scripted tours for videos,
+  `?demo=wall-run` two Times Square takes showing a roof vault and a wall kick,
   `?host` / `?join=CODE` co-op (a private game), `?solo=1` play alone (no
   public game), `?public=1` join the public game even headless or from a
   script (headless Chrome), `?signal=wss://...` signaling server

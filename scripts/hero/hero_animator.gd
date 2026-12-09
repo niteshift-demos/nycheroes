@@ -14,6 +14,8 @@ var _player: AnimationPlayer
 var _hand: BoneAttachment3D
 var _yaw := 0.0
 var _up := Vector3.UP
+var _wall_offset := Vector3.ZERO
+var _wall_dust_time := 0.0
 var _land_timer := 0.0
 var _hard_landing := false
 var _punch_id := -1
@@ -68,10 +70,28 @@ func _process(delta: float) -> void:
 	var blended_up := _up.lerp(target_up, 1.0 - exp(-8.0 * delta))
 	_up = blended_up.normalized() if blended_up.length_squared() > 0.000001 else target_up
 	var basis := _tilt_to(_up) * Basis(Vector3.UP, _yaw)
-	var pivot := hero.get_visual_position() + Vector3.UP * PIVOT_HEIGHT
+	var pivot := hero.get_visual_position() + Vector3.UP * PIVOT_HEIGHT + _wall_offset
+	_update_wall_effects(delta, pivot)
 	global_transform = Transform3D(basis, pivot - basis * (Vector3.UP * PIVOT_HEIGHT))
 	var choice := _choose_animation()
 	_play(choice[0], choice[1], choice.size() > 2 and choice[2])
+
+
+## The upright collision capsule sits closer to the facade than the tilted
+## model's feet can. Move the drawn pivot outward as the pose leans in.
+func _update_wall_effects(delta: float, pivot: Vector3) -> void:
+	var wall := hero.mode as WallRunMode
+	var running := wall != null and not wall.vaulting
+	var offset := wall.normal * 0.43 if running else Vector3.ZERO
+	_wall_offset = _wall_offset.lerp(offset, 1.0 - exp(-14.0 * delta))
+	if not running or hero.frozen or not is_visible_in_tree():
+		_wall_dust_time = 0.0
+		return
+	_wall_dust_time -= delta
+	var camera := get_viewport().get_camera_3d()
+	if _wall_dust_time <= 0.0 and Combat.effects and camera and pivot.distance_squared_to(camera.global_position) < 65.0 ** 2:
+		Combat.effects.wall_dust(pivot - wall.normal * 0.65, wall.normal)
+		_wall_dust_time = 0.22
 
 
 ## Which way the body's head should point.
@@ -84,6 +104,9 @@ func _target_up() -> Vector3:
 			# Superhero pose: lean head-first into the direction of travel.
 			var lean := clampf((speed - 8.0) / 25.0, 0.0, 0.92)
 			return Vector3.UP.lerp(hero.velocity / speed, lean).normalized()
+		&"WallRun":
+			var wall := hero.mode as WallRunMode
+			return Vector3.UP if wall.vaulting else (wall.normal + Vector3.UP * 0.12).normalized()
 		&"Swing":
 			var anchor := (hero.get_mode(&"Swing") as SwingMode).anchor
 			return Vector3.UP.lerp((anchor - hero.global_position).normalized(), 0.8).normalized()
@@ -112,6 +135,10 @@ func _choose_animation() -> Array:
 	match hero.mode.name:
 		&"Flight":
 			return [&"Jump", 0.6] if hero.velocity.length() > 8.0 else [&"Idle", 0.6]
+		&"WallRun":
+			if (hero.mode as WallRunMode).vaulting:
+				return [&"Jump", 1.6]
+			return [&"Sprint", clampf(hero.velocity.length() / 11.0, 1.4, 2.8)]
 		&"Swing", &"Dive":
 			return [&"Jump", 1.0]
 		&"KnockedOut":
