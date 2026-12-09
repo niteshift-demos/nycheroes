@@ -181,6 +181,12 @@ are shown publicly, credit them as below and keep the share-alike terms.
 
 Each file's Commons page is in `tools/reference/views.json` (`photo.page`).
 
+## Public site
+
+- `tools/web/nyc-heroes-preview.jpg`: project-created screenshot of Times
+  Square in NYC Heroes, used on the downloads page and shared links.
+  The underlying city data is credited above.
+
 ## Engine
 
 - Godot Engine 4.7 (MIT license), https://godotengine.org.
