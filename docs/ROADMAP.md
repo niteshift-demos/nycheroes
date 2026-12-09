@@ -2341,16 +2341,23 @@ deployed); in a computer's browser the co-op menu links to it.
   map keeps the menu open and says so. Then graphics quality (Auto, Low, Medium, High; a note says
   what Auto is on this device), time of day (dawn, day, dusk, night, as T
   steps through them; at once while paused), full screen (desktop, and
-  browsers that can: not iPhones), "Show FPS and stats" (the debug text: on
-  for computers and off for phones and tablets unless changed; `?stats`
-  shows it for the session) and "Join the public game automatically"
+  browsers that can: not iPhones), "Show FPS and stats" (off by default,
+  with `?stats` to show it for the session) and "Join the public game automatically"
   (stored as `online_public`, default on, for co-op's automatic joining).
   Sound: Master, Effects and Ambience volumes (squared on the way to the
   buses, so half way is -12 dB) and the sound switch (N). Controls: look
   speed (the mouse's and the gamepad stick's, or the fingers' on touch
-  screens, 25-300%), swapping looking up and down, and what each key (or
-  touch button) does. It looks like the co-op menu and works with the
-  mouse, keys (Tab or arrows, Enter or Space), gamepads and fingers; on
+  screens, 25-300%), swapping looking up and down, and a reference for
+  keyboard and mouse, touch, and gamepad. Keyboard and gamepad labels read
+  the current InputMap bindings. The desktop HUD shows H, which opens the
+  reference directly. The touch gear and gamepad Start open Options.
+  After the first landing, the game shows one tip at a time for moving,
+  jumping, flying and punching. The tips advance as players perform each
+  action and use labels for the input in use. Replay tips starts them
+  again. Skip tips or Esc dismisses them. A browser may use the first Esc
+  to release the mouse pointer. Completion or dismissal is saved
+  in Settings. An unfinished sequence starts from Move next time. Options
+  works with the mouse, keys (Tab or arrows, Enter or Space), gamepads and fingers; on
   phones its buttons are 44 px tall, it keeps clear of notches, and its
   page scrolls when the screen is too short. The panel keeps the height of
   its tallest page, so the tabs stay put.
@@ -2385,8 +2392,8 @@ deployed); in a computer's browser the co-op menu links to it.
   (`?quality=low` shows in the menu as "for this visit"); the menu's own
   changes are saved as usual. Keys: muted, volume_master, volume_effects,
   volume_ambience, quality, look_mouse, look_touch, invert_y, show_stats,
-  fullscreen (desktop), online_public.
-- **Tested:** `tests/options_test.tscn` (41 checks): settings saved and
+  controls_guide_seen, fullscreen (desktop), online_public.
+- **Tested:** `tests/options_test.tscn`: settings saved and
   read back, the old mute switch moved in, "high" matching the scene, low
   and back to high while playing (everything above; at Times Square the far
   tiles went from 84 to 12 and back, cars from 180 to 35 and back),
@@ -2509,7 +2516,8 @@ deployed); in a computer's browser the co-op menu links to it.
   `res://tests/coop_load_test.tscn` (not a pass/fail test: what 3 and 7
   players far off cost a host's frames, physics and memory),
   `res://tests/audio_test.tscn`, `res://tests/options_test.tscn` (the
-  options menu and the settings, with a settings file of its own),
+  options menu, settings, stats visibility and controls tips, with a
+  settings file of its own),
   `res://tests/address_test.tscn` (the Go to box: the projection against
   pyproj's, then the hero sent to the Empire State Building lands on its
   sidewalk facing it; `--online` tries the real searches too) and
@@ -2524,9 +2532,9 @@ deployed); in a computer's browser the co-op menu links to it.
   with the trains surface around the 7, the 4 on Jerome Avenue and
   Woodlawn; `TRAINS_TERMINAL_ONLY=1` goes straight to Woodlawn).
 - Launch options (URL or `-- --name=value` on desktop): `?cam=x,y,z,yaw,pitch`
-  free camera, `?spawn=x,y,z,yaw` hero start, `?stats` the stats text
-  (also on phones) and console stats, `?quality=low|medium|high`,
-  `?mute=1|0`, `?touch=1|0`, `?time=HH:MM`, `?peds=N`, `?gangs=N`, `?traffic=N`, `?trains=N` (0: none), `?demo` / `?demo=fight` / `?demo=city` / `?demo=new` scripted tours for videos,
+  free camera, `?spawn=x,y,z,yaw` hero start, `?stats` shows the opt-in
+  debug overlay on any device and logs stats to the console,
+  `?quality=low|medium|high`, `?mute=1|0`, `?touch=1|0`, `?time=HH:MM`, `?peds=N`, `?gangs=N`, `?traffic=N`, `?trains=N` (0: none), `?demo` / `?demo=fight` / `?demo=city` / `?demo=new` scripted tours for videos,
   `?host` / `?join=CODE` co-op (a private game), `?solo=1` play alone (no
   public game), `?public=1` join the public game even headless or from a
   script (headless Chrome), `?signal=wss://...` signaling server

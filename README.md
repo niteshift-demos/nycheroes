@@ -37,10 +37,12 @@ Windows and Mac versions are on the site's download page.
 | Web | E or right mouse | Right trigger |
 | Attack | Left mouse | X |
 | Co-op menu | M | |
-| Hero and options | O or Esc | |
+| Controls reference and tips | H | Start, then Controls |
+| Hero and options | O or Esc | Start |
 | Time of day | T | |
 
-Phones and tablets get touch controls.
+Phones and tablets get touch controls. Open the gear menu and choose **Controls**
+for the touch reference or to replay the first-run tips.
 
 ## Running it locally
 

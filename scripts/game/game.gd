@@ -69,6 +69,7 @@ var _drop_tries := 0
 var _arrival := Vector3.INF
 var _touch_controls: TouchControls
 var _options: OptionsPanel
+var _controls_guide: ControlsGuide
 var _name_prompt: NamePrompt
 var _loading: LoadingScreen
 
@@ -101,6 +102,7 @@ func _ready() -> void:
 		Device.set_fullscreen(true)
 	if Device.wants_touch_controls() and not LaunchOptions.has("demo"):
 		_add_touch_controls(false)
+	_add_controls_guide()
 	if LaunchOptions.has("demo"):
 		_start_demo()
 	elif LaunchOptions.has("host"):
@@ -192,7 +194,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return  # (menus would open under the loading screen)
 	if _options.is_typing():
 		return
-	if event.is_action_pressed("options_menu") and not coop_panel.is_typing() and not LaunchOptions.has("demo"):
+	if event.is_action_pressed("controls_help") and not coop_panel.is_typing() and not LaunchOptions.has("demo"):
+		coop_panel.close()
+		_options.open_controls()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("options_menu") and not coop_panel.is_typing() and not LaunchOptions.has("demo"):
 		coop_panel.close()
 		_options.toggle(true)
 		get_viewport().set_input_as_handled()
@@ -293,6 +299,8 @@ func _set_free_camera(on: bool) -> void:
 func _update_controls() -> void:
 	player_input.enabled = not _free_camera_on and not coop_panel.visible and not (_options and _options.visible) \
 		and not (_name_prompt and _name_prompt.visible)
+	if _controls_guide:
+		_controls_guide.set_available(player_input.enabled and not is_instance_valid(_loading))
 
 
 ## The loading screen (see the top), over the HUD and menus but the name prompt.
@@ -304,6 +312,7 @@ func _add_loading_screen() -> void:
 	_loading.city = city
 	_loading.hero = hero
 	hud.add_child(_loading)
+	_loading.tree_exited.connect(_update_controls.call_deferred)
 
 
 ## The name prompt (see the top), over every other menu.
@@ -340,6 +349,21 @@ func _add_options(quality: Quality) -> void:
 			_options.open())
 
 
+## Hints live below menus, so they can never intercept play or menu input.
+func _add_controls_guide() -> void:
+	_controls_guide = ControlsGuide.new()
+	_controls_guide.name = "ControlsGuide"
+	_controls_guide.hero = hero
+	_controls_guide.auto_start = DisplayServer.get_name() != "headless" and not LaunchOptions.has("cam") \
+		and not LaunchOptions.has("screenshot") and not LaunchOptions.has("demo")
+	hud.add_child(_controls_guide)
+	hud.move_child(_controls_guide, coop_panel.get_index())
+	if _touch_controls:
+		_controls_guide.use_touch_controls(_touch_controls)
+	_options.controls_guide = _controls_guide
+	_update_controls()
+
+
 ## On-screen controls for touch screens. The UI is then measured in CSS
 ## pixels, which browsers keep about the same physical size on every phone.
 func _add_touch_controls(started_by_touch: bool) -> void:
@@ -353,6 +377,9 @@ func _add_touch_controls(started_by_touch: bool) -> void:
 	_touch_controls.started_by_touch = started_by_touch
 	hud.add_child(_touch_controls)
 	hud.move_child(_touch_controls, coop_panel.get_index())  # under the co-op menu
+	if _controls_guide:
+		hud.move_child(_controls_guide, _touch_controls.get_index())
+		_controls_guide.use_touch_controls(_touch_controls)
 	var game_hud := hud.get_node_or_null("GameHud") as GameHud
 	if game_hud:
 		game_hud.touch_controls = _touch_controls
