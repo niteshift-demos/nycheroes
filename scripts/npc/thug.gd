@@ -2,6 +2,23 @@ class_name Thug
 extends CharacterBody3D
 ## A street thug. Hangs around with its gang until a hero comes near, then
 ## surrounds that hero and attacks (only a couple at a time; see Combat).
+## A web pull interrupts an attack and slides us into melee range. The usual
+## stagger movement sweeps against buildings and stops us with ground friction.
+func pulled_by_web(attacker: Hero) -> void:
+	var toward := attacker.global_position - global_position
+	toward.y = 0.0
+	var distance := toward.length()
+	var speed := clampf((distance - 2.2) / 0.66 + 2.7, 0.0, 38.0) if distance > 2.2 else 0.0
+	_release_attack_slot()
+	hero = attacker
+	_face(-toward)
+	state = State.STAGGER
+	_timer = 0.68
+	_cooldown = maxf(_cooldown, 1.0)
+	velocity = toward.normalized() * speed
+	_play(&"Hit_Chest", 0.75, 0.05, true)
+
+
 ## Goes down as a ragdoll and leaves a pool of blood.
 ##
 ## In co-op each thug runs in one game: the game of the player who put its

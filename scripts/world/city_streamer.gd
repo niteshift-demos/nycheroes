@@ -967,6 +967,8 @@ func _add_tile_surface(tile: Tile, node: Node3D, surface: Dictionary) -> void:
 	if body:
 		var shape := CollisionShape3D.new()
 		shape.shape = _collision_shape(surface, instance.mesh)
+		if surface.kind == CityTileDecoder.SURFACE_GROUND:
+			shape.set_meta(&"street_surface", true)
 		body.add_child(shape)
 
 
@@ -1100,6 +1102,8 @@ func _water_node(surface: Dictionary, near: bool) -> Node3D:
 		body.collision_mask = 0
 		var shape := CollisionShape3D.new()
 		shape.shape = _collision_shape(surface, instance.mesh)
+		if surface.kind == CityTileDecoder.SURFACE_GROUND:
+			shape.set_meta(&"street_surface", true)
 		body.add_child(shape)
 		instance.add_child(body)
 	return instance

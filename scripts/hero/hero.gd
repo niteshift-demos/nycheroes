@@ -57,6 +57,9 @@ var jump_pressed := false
 var web_pressed := false
 var attack_pressed := false
 
+## The aimed web ability also updates while other movement modes are active.
+@onready var web_zip := get_node_or_null("WebZip") as WebZipMode
+
 var _modes := {}
 var _prev_jump := false
 var _prev_web := false
@@ -100,7 +103,9 @@ func _physics_process(delta: float) -> void:
 	if _regen_delay <= 0.0:
 		health = minf(health + REGEN_RATE * delta, MAX_HEALTH)
 
-	var fall_speed := -velocity.y
+	if web_zip:
+		web_zip.tick(delta)
+	var fall_speed := 0.0 if mode.name == &"WebZip" else -velocity.y
 	var next := mode.physics_update(delta)
 	input.fly_toggle_pressed = false
 	if next != &"" and next != mode.name:

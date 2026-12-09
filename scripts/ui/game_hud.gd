@@ -85,6 +85,9 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera and camera.get_parent() is SpringArm3D and camera.get_parent().get_parent() is ThirdPersonCamera:
+		WebShotReticle.draw(self, hero, "ZIP" if touch_controls else "Q / RB")
 	var bar := Rect2(24.0, size.y - 44.0, 260.0, 18.0)
 	if touch_controls:
 		var insets := touch_controls.safe_insets

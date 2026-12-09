@@ -234,6 +234,11 @@ func _plays_public() -> bool:
 
 func _start_demo() -> void:
 	player_input.process_mode = Node.PROCESS_MODE_DISABLED
+	if LaunchOptions.get_string("demo") == "web-yank-zip":
+		var web_demo := WebYankZipDemo.new()
+		web_demo.game = self
+		add_child(web_demo)
+		return
 	hud.visible = false
 	var director := DemoDirector.new()
 	director.game = self

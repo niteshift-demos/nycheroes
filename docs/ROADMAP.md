@@ -2398,6 +2398,21 @@ deployed); in a computer's browser the co-op menu links to it.
   moved in. Pointer lock can't be checked there (headless Chrome never
   grants it). The other tests pass as before.
 
+## Web yank and web zip
+
+Aim the center reticle and press Q, right bumper, or the touch ZIP button.
+Amber means a thug is in range. The shot pulls them toward melee range and
+interrupts their attack. Blue means a wall or roof can take a line. The hero
+reels straight toward it, stops on obstruction, and resumes flight or normal
+movement on release. Hold the existing web-swing control to swing away.
+Streets, moving trains and hidden targets cannot take an aimed line.
+
+The camera supplies the aim ray through `HeroInput`. Shots also need a clear
+path from the hero's hand. Zip destinations and web endpoints use world
+coordinates across origin shifts. `PlayerSync` sends the web state and endpoint
+in the existing snapshot slots. The player running a thug applies the pull
+and shares its motion and stagger with the other players.
+
 ## Constraints
 
 - **Browser first, WebGL 2.** Godot web builds use the Compatibility renderer;
@@ -2499,7 +2514,9 @@ deployed); in a computer's browser the co-op menu links to it.
   `TURN_KEY_ID` / `TURN_KEY_API_TOKEN` (for `wrangler dev`, in
   `tools/cloudflare/.dev.vars`, gitignored); $0.05/GB after 1,000 GB free.
 - Tests (headless): `godot --headless --path . res://tests/hero_moves_test.tscn`,
-  `res://tests/combat_test.tscn`, `res://tests/streaming_test.tscn`,
+  `res://tests/combat_test.tscn`, `res://tests/web_yank_zip_test.tscn`
+  (aim, occlusion, pull, zip collision, origin shifts and peer snapshots),
+  `res://tests/streaming_test.tscn`,
   `res://tests/coop_test.tscn`, `res://tests/coop_migration_test.tscn`,
   `res://tests/coop_reconnect_test.tscn` and
   `res://tests/coop_public_test.tscn` (they run the signaling server, so
@@ -2527,6 +2544,7 @@ deployed); in a computer's browser the co-op menu links to it.
   free camera, `?spawn=x,y,z,yaw` hero start, `?stats` the stats text
   (also on phones) and console stats, `?quality=low|medium|high`,
   `?mute=1|0`, `?touch=1|0`, `?time=HH:MM`, `?peds=N`, `?gangs=N`, `?traffic=N`, `?trains=N` (0: none), `?demo` / `?demo=fight` / `?demo=city` / `?demo=new` scripted tours for videos,
+  `?demo=web-yank-zip` a staged yank and building zips in Midtown,
   `?host` / `?join=CODE` co-op (a private game), `?solo=1` play alone (no
   public game), `?public=1` join the public game even headless or from a
   script (headless Chrome), `?signal=wss://...` signaling server

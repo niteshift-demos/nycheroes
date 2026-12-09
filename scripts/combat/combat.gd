@@ -190,6 +190,43 @@ func _hit_thugs(hits: Array) -> void:
 			_report_hits.rpc_id(player, reports[player])
 
 
+## Aimed webs move a thug without punch damage. Its runner checks the pull
+## and sends the resulting motion and stagger in its regular thug snapshots.
+func yank_thug(attacker: Hero, thug: Thug) -> bool:
+	if thug.puppet:
+		if not Net.peers().has(thug.run_by):
+			return false
+		_request_web_yank.rpc_id(thug.run_by, thug.net_id)
+		return true
+	return _apply_web_yank(attacker, thug)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _request_web_yank(net_id: int) -> void:
+	var attacker := _hero_of(multiplayer.get_remote_sender_id())
+	var thug := thug_by_id(net_id)
+	if attacker and thug and not thug.puppet:
+		_apply_web_yank(attacker, thug, 3.0)  # The runner sees the attacker a few ticks in the past.
+
+
+func _apply_web_yank(attacker: Hero, thug: Thug, range_margin := 0.0) -> bool:
+	if not attacker.can_be_attacked() or thug.frozen or thug.is_down():
+		return false
+	var hand := attacker.global_position + Vector3.UP * WebZipMode.HAND_HEIGHT
+	var center := thug.body_center()
+	if hand.distance_to(center) > WebZipMode.YANK_RANGE + range_margin:
+		return false
+	var query := PhysicsRayQueryParameters3D.create(hand, center, attacker.collision_mask)
+	if not thug.get_world_3d().direct_space_state.intersect_ray(query).is_empty():
+		return false
+	var now := Time.get_ticks_msec()
+	if range_margin > 0.0 and now < attacker.web_zip.next_remote_yank_msec:
+		return false
+	attacker.web_zip.next_remote_yank_msec = now + int(WebZipMode.COOLDOWN * 750.0)
+	thug.pulled_by_web(attacker)
+	return true
+
+
 func _tell_hit(thug: Thug, push: Vector3, launch: bool, attacker: int) -> void:
 	for id in players_near(WorldOrigin.to_world(thug.global_position)):
 		_thug_hit.rpc_id(id, thug.net_id, push, launch, attacker)

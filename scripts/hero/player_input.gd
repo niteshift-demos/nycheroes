@@ -21,10 +21,12 @@ func _physics_process(_delta: float) -> void:
 	input.stick = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	input.move = Basis(Vector3.UP, camera_rig.yaw) * Vector3(input.stick.x, 0.0, input.stick.y)
 	input.aim = camera_rig.aim_direction()
+	input.aim_origin_world = WorldOrigin.to_world(camera_rig.camera.global_position)
 	input.vertical = Input.get_axis("descend", "jump")
 	input.jump_held = Input.is_action_pressed("jump")
 	input.sprint_held = Input.is_action_pressed("sprint")
 	input.web_held = Input.is_action_pressed("web")
+	input.web_shot_held = Input.is_action_pressed("web_shot")
 	input.attack_held = Input.is_action_pressed("attack")
 	if Input.is_action_just_pressed("fly_toggle"):
 		input.fly_toggle_pressed = true

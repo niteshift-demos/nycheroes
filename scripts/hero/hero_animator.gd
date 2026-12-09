@@ -77,7 +77,7 @@ func _process(delta: float) -> void:
 ## Which way the body's head should point.
 func _target_up() -> Vector3:
 	match hero.mode.name:
-		&"Flight", &"Dive":
+		&"Flight", &"Dive", &"WebZip":
 			var speed := hero.velocity.length()
 			if speed < 8.0:
 				return Vector3.UP
@@ -112,7 +112,7 @@ func _choose_animation() -> Array:
 	match hero.mode.name:
 		&"Flight":
 			return [&"Jump", 0.6] if hero.velocity.length() > 8.0 else [&"Idle", 0.6]
-		&"Swing", &"Dive":
+		&"Swing", &"Dive", &"WebZip":
 			return [&"Jump", 1.0]
 		&"KnockedOut":
 			return [&"Death01", 1.0]
