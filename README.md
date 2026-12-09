@@ -2,8 +2,8 @@
 
 A superhero game that runs in a web browser: all five boroughs of New York
 City at 1:1 scale, built from open data and surrounded by ocean. Players
-fly, web-swing, super-speed and super-jump around the city, fight gangs of
-thugs on the street, and play co-op with each other.
+fly, web-swing, super-speed and super-jump around the city, pick up cars and
+throw them, fight gangs of thugs on the street, and play co-op with each other.
 
 Play it at **https://nycheroes.party** (computers, phones and tablets).
 Windows and Mac versions are on the site's download page.
@@ -35,7 +35,8 @@ Windows and Mac versions are on the site's download page.
 | Sprint / super speed | Shift | L3 or left bumper |
 | Toggle flight | F | Y |
 | Web | E or right mouse | Right trigger |
-| Attack | Left mouse | X |
+| Attack (throws what you carry) | Left mouse | X |
+| Pick up a car, bench or thug (G again throws) | G | Right bumper |
 | Co-op menu | M | |
 | Hero and options | O or Esc | |
 | Time of day | T | |

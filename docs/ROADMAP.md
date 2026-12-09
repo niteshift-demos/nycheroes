@@ -2319,6 +2319,73 @@ deployed); in a computer's browser the co-op menu links to it.
   a code-signing certificate, so SmartScreen stops warning ("More info, Run
   anyway" until then); an icon.
 
+## Super strength: pick up and throw (done; added 2026-12-09)
+
+Grab a car, a piece of street furniture or a knocked-out thug, hold it over
+your head and throw it where you aim. Thrown things knock thugs down.
+
+- **Controls:** G (gamepad right bumper, touch GRAB) picks up the best thing
+  within 2.6 m, preferring what's in front of you. Carrying, you walk (4.5
+  m/s with a car, 6.5 with a bench or hydrant, 5 with a body), can't sprint
+  or jump; the attack button (or G again) throws, jump or flight puts it
+  down in front of you. A dotted arc and a ring show where the throw lands
+  (the camera's aim with a small lob; a standing thug nearly in line with it,
+  within 9 degrees and 45 m, gets the arc that lands on him). Hits only
+  stagger you while you carry; being knocked out drops it. The HUD says what
+  can be picked up (a chevron over it) and how to throw.
+- **What can be picked up:** a car in traffic (it must be within reach of its
+  footprint: traffic stops for the hero, so stand in front of one), a parked
+  car, a hydrant, a bench, a litter basket (trash can), a bike rack or a
+  parking meter (the street furniture the city has; there are no mailboxes),
+  and a downed thug our game runs. A thrown thing that has landed can be
+  picked up again.
+- **How it works:** `CarryManager` (`scripts/hero/carry/`, made by Game)
+  finds the target every 0.2 s; `CarryMode` (a `HeroMode`, `Carry`) walks and
+  throws; `CarriedObject` is the thing itself: lifting overhead, a ballistic
+  flight (gravity 22; 30 m/s a car, 36 a prop, 32 a body), landing and
+  shrinking away. A car is one instance of traffic's own MultiMesh mesh with
+  the car material (`Traffic.take_car()` takes it out of the sim cleanly: its
+  slot is freed and traffic fills it again), props the same with the
+  furniture mesh and material, so nothing new compiles; the shaders turn an
+  instance to its yaw only, so a thrown car spins like a frisbee. A tile's
+  furniture and parked cars are kept as the `carry_props` meta of their
+  MultiMeshInstance3D (`CityProps.add_to`: a MultiMesh can't be read back on
+  every renderer) and one piece is hidden by rewriting the buffer with its
+  scale at zero; it comes back where it stood when the thrown piece has
+  shrunk away (9 s after landing, then 1 s) or its tile unloads. A downed
+  thug is the real `Thug` with its ragdoll put away (`Thug.begin_carried()`,
+  posed in the end of the death animation); thrown, it's a ragdoll again
+  (`Thug.end_carried()`) and `CarriedObject` follows its hips for hits.
+  `CarryPose` (a `SkeletonModifier3D` on the hero's skeleton) raises the arms
+  while the legs walk.
+- **Damage:** in flight a car knocks down up to three standing thugs, a prop
+  or a body one (`Combat.strike`, launching them), then drops; where it
+  first lands hard it blasts (`Combat.shockwave`: 6 m for a car, 3.5 for a
+  prop) with camera shake and bystanders scatter. Everything goes through
+  `Combat`, so thugs other players' games run take it too.
+- **Co-op:** `Carry` is in `PlayerSync.MODES`, so others see the hero's arms
+  up and walking. `CarryManager`'s own reliable RPCs tell players near the
+  hero (`Combat.players_near`) when something is picked up (what it looks
+  like: its size, color and custom data, and where it stood), and when it's
+  thrown or put down (position, velocity, spin); their games hold a
+  `CarriedObject` copy over the hero's copy and fly it the same way (it hits
+  nothing there: our game does the hitting). Where it stood a prop is hidden
+  there too; a parked car likewise. Traffic isn't shared between games, so
+  the car they see appear overhead is another car than the one in their own
+  traffic. A carried body is drawn as a plain shape there (their copy of the
+  thug is hidden, and cleared once it's thrown).
+- **Tests:** `res://tests/carry_test.tscn` (a car leaves traffic, is held,
+  walked with, thrown into a gang, picked up again and put down; a piece of
+  street furniture is hidden in its tile and restored; a downed thug is
+  carried and thrown; a hit-to-zero drops it) and
+  `res://tests/carry_coop_test.tscn` (a joined player sees the host carry,
+  throw and land a car). `?carry_demo=1` plays a scripted demo for videos
+  (`scripts/hero/carry/carry_demo.gd`).
+- **Limits:** the shaders turn things to their yaw only, so held and thrown
+  things never tilt or tumble; a car crushes to 80 % of its height where it
+  lands; nothing but thugs is hurt by a throw (pedestrians scatter); one
+  piece of street furniture of a kind per tile is found per scan (the nearest).
+
 ## Options menu (done; added 2026-10-16 at the user's request)
 
 - **Opening it:** O in every build (Esc too in the desktop builds: browsers
@@ -2508,6 +2575,9 @@ deployed); in a computer's browser the co-op menu links to it.
   `--net=webrtc`; none joins the public game unless it means to),
   `res://tests/coop_load_test.tscn` (not a pass/fail test: what 3 and 7
   players far off cost a host's frames, physics and memory),
+  `res://tests/carry_test.tscn` and `res://tests/carry_coop_test.tscn` (super
+  strength: pick up and throw; the second runs the signaling server on port
+  8073 unless `--port=N`),
   `res://tests/audio_test.tscn`, `res://tests/options_test.tscn` (the
   options menu and the settings, with a settings file of its own),
   `res://tests/address_test.tscn` (the Go to box: the projection against
@@ -2527,6 +2597,7 @@ deployed); in a computer's browser the co-op menu links to it.
   free camera, `?spawn=x,y,z,yaw` hero start, `?stats` the stats text
   (also on phones) and console stats, `?quality=low|medium|high`,
   `?mute=1|0`, `?touch=1|0`, `?time=HH:MM`, `?peds=N`, `?gangs=N`, `?traffic=N`, `?trains=N` (0: none), `?demo` / `?demo=fight` / `?demo=city` / `?demo=new` scripted tours for videos,
+  `?carry_demo=1` a scripted demo of picking up and throwing things (a car, a body, a bench),
   `?host` / `?join=CODE` co-op (a private game), `?solo=1` play alone (no
   public game), `?public=1` join the public game even headless or from a
   script (headless Chrome), `?signal=wss://...` signaling server

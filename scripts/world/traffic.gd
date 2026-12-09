@@ -1194,6 +1194,42 @@ func _despawn(i: int) -> void:
 		_highest -= 1
 
 
+## Picking cars up (CarryManager): the slot of the car whose footprint comes
+## nearest a world point within `radius` (m), or -1. Cars still growing in or
+## shrinking away aren't offered.
+func car_near(world_point: Vector3, radius: float) -> int:
+	var best := -1
+	var best_distance := radius
+	for i in _highest + 1:
+		if _path[i] == null or _grow[i] < 1.0 or _shrinking[i] != 0:
+			continue
+		var offset := _at[i] - world_point
+		if absf(offset.y) > 3.0:
+			continue
+		# Distance to the car's footprint: its middle, less half its length
+		# along the way it faces and half its width across.
+		var local := Vector2(offset.x, offset.z).rotated(_yaw[i])
+		var half := Vector2(PropMeshes.CAR_SIZES[_model[i]].y * 0.5, _length[i] * 0.5)
+		var outside := Vector2(maxf(absf(local.x) - half.x, 0.0), maxf(absf(local.y) - half.y, 0.0))
+		if outside.length() < best_distance:
+			best_distance = outside.length()
+			best = i
+	return best
+
+
+## Takes car `i` out of traffic and describes it, for the one that picks it up:
+## model, paint, seed, length, yaw, world position of the middle of its
+## footprint, the mesh (drawn with the city's car material).
+func take_car(i: int) -> Dictionary:
+	if _path[i] == null:
+		return {}
+	var b := i * STRIDE
+	var taken := {model = _model[i], paint = _buffer[b + 12], seed = _buffer[b + 18], length = _length[i],
+		yaw = _yaw[i], position = _at[i], mesh = _multimesh.mesh}
+	_despawn(i)
+	return taken
+
+
 ## Whether a world point is behind the camera (see BEHIND_COS), further
 ## than `reach` from it on the ground.
 func _behind(world_point: Vector3, reach: float) -> bool:

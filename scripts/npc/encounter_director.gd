@@ -504,4 +504,7 @@ func _on_thug_defeated(thug: Thug) -> void:
 	while _bodies.size() > max_bodies:
 		var oldest: Thug = _bodies.pop_front()
 		if is_instance_valid(oldest):
+			if oldest.carried:
+				_bodies.append(oldest)  # a hero is carrying it
+				break
 			oldest.queue_free()

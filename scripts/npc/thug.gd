@@ -55,6 +55,9 @@ var frozen := false
 var anim_index := 0
 var anim_speed := 1.0
 var anim_restarts := 0
+## A hero is carrying this downed thug overhead (see CarryManager): its ragdoll
+## is put away and the body is posed lying down until it's thrown.
+var carried := false
 
 var _timer := 0.0
 var _cooldown := 0.0
@@ -203,6 +206,28 @@ func go_down(launch: Vector3, counts := true) -> void:
 		GameAudio.play_later(&"body_fall", (rise + sqrt(rise * rise + 20.0)) / 9.8, self)
 
 
+## A hero picks this downed thug up: the ragdoll stops and the body is held
+## in the pose it ends the death animation in (lying on its back), for the
+## carrier to move about by this node's transform.
+func begin_carried() -> void:
+	carried = true
+	if _ragdoll:
+		_ragdoll.physical_bones_stop_simulation()
+		_ragdoll.free()
+		_ragdoll = null
+	_player.active = true
+	_player.play(&"Death01")
+	_player.seek(_player.current_animation_length, true)
+	_player.pause()
+
+
+## The carrier lets go: the body flies on as a ragdoll with `launch` (m/s).
+func end_carried(launch: Vector3) -> void:
+	carried = false
+	_ragdoll = Ragdoll.start(_skeleton, launch)
+	_down_time = maxf(_down_time, 0.0)
+
+
 func _process(delta: float) -> void:
 	_detail_check -= delta
 	if _detail_check > 0.0:
@@ -221,7 +246,8 @@ func push_snapshot(sender_msec: float, world_position: Vector3, facing_angle: fl
 
 func _physics_process(delta: float) -> void:
 	if state == State.DOWN:
-		_update_down(delta)
+		if not carried:
+			_update_down(delta)
 		return
 	if puppet:
 		_follow_updates(delta)

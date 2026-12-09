@@ -352,6 +352,10 @@ func add_to(parent: Node3D, props: Dictionary, level := 0) -> int:
 			_add_glows(parent, share)
 		elif group >= SMALL_FURNITURE:
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if group == SMALL_FURNITURE or group == PARKED_CARS:
+				# What CarryManager can pick up: it reads these (a MultiMesh
+				# can't always be read back) and rewrites the buffer to hide one.
+				instance.set_meta(&"carry_props", share)
 		elif _shadow_meshes[group]:
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if tree_shadows:

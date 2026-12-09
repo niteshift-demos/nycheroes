@@ -95,6 +95,7 @@ func _ready() -> void:
 	quality.apply(time_of_day.sun, get_world_3d().environment, city, get_node("Crowd") as CrowdManager, encounters,
 		get_node_or_null("Traffic") as Traffic, get_node_or_null("Trains") as Trains, time_of_day)
 	_add_options(quality)
+	_add_carry()
 	_add_loading_screen()
 	_add_name_prompt()
 	if not Device.is_web() and bool(Settings.get_value("fullscreen", false)) and not LaunchOptions.has("screenshot"):
@@ -293,6 +294,16 @@ func _set_free_camera(on: bool) -> void:
 func _update_controls() -> void:
 	player_input.enabled = not _free_camera_on and not coop_panel.visible and not (_options and _options.visible) \
 		and not (_name_prompt and _name_prompt.visible)
+
+
+## Super strength: picking things up and throwing them (CarryManager).
+func _add_carry() -> void:
+	var carry := CarryManager.new()
+	carry.name = "CarryManager"
+	carry.hero = hero
+	carry.city = city
+	carry.players = players
+	add_child(carry)
 
 
 ## The loading screen (see the top), over the HUD and menus but the name prompt.
