@@ -26,6 +26,9 @@ const COMBO := [
 var step := 0
 ## Goes up by one with every punch, so the animator knows to restart.
 var punch_id := 0
+## This punch is a counter: it follows a parry or perfect dodge, and is always
+## the heavy launching blow, thrown at the thug left reeling.
+var countering := false
 
 var _time := 0.0
 var _struck := false
@@ -50,6 +53,8 @@ func physics_update(delta: float) -> StringName:
 		_queued = true
 	if hero.input.fly_toggle_pressed:
 		return &"Flight"
+	if hero.dodge_pressed and _struck and (hero.get_mode(&"Dodge") as DodgeMode).can_start():
+		return &"Dodge"  # roll out of the recovery
 	if hero.jump_pressed:
 		(hero.get_mode(&"OnFoot") as OnFootMode).begin_jump()
 		return &"OnFoot"
@@ -73,9 +78,14 @@ func physics_update(delta: float) -> StringName:
 		_struck = true
 		var forward := hero.forward()
 		var push: Vector3 = forward * punch.push + Vector3.UP * (punch.push * 0.4 if punch.launch else 1.5)
-		Combat.strike(hero.global_position + forward + Vector3.UP * 1.1, hit_radius, punch.damage, push, punch.launch)
+		var center := hero.global_position + forward + Vector3.UP * 1.1
+		var hits := Combat.strike(center, hit_radius * (1.5 if countering else 1.0), punch.damage, push, punch.launch)
+		if countering and hits > 0:
+			Combat.hit_stop(0.16)
+			Combat.impact.emit(center, 0.9)
+			Combat.show_parry(WorldOrigin.to_world(center), &"counter", 0, 0.0)
 	if _time >= punch.length:
-		if _queued and step < COMBO.size() - 1:
+		if _queued and step < COMBO.size() - 1 and not countering:
 			step += 1
 			_start_punch()
 			return &""
@@ -88,7 +98,14 @@ func _start_punch() -> void:
 	_struck = false
 	_queued = false
 	punch_id += 1
-	_target = _find_target()
+	countering = hero.defense.counter_ready()
+	if countering:
+		# Straight to the heavy blow, at the thug left reeling.
+		step = COMBO.size() - 1
+		_target = hero.defense.counter_target
+		hero.defense.consume_counter()
+	else:
+		_target = _find_target()
 
 
 ## The thug to punch: the best one within lunge range in the direction the

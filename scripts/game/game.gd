@@ -234,7 +234,10 @@ func _plays_public() -> bool:
 
 func _start_demo() -> void:
 	player_input.process_mode = Node.PROCESS_MODE_DISABLED
-	hud.visible = false
+	hud.visible = LaunchOptions.get_string("demo") == "dodge"  # (its prompts are the point)
+	var debug_label := hud.get_node_or_null("DebugLabel") as Control
+	if debug_label:
+		debug_label.visible = false
 	var director := DemoDirector.new()
 	director.game = self
 	director.hero = hero

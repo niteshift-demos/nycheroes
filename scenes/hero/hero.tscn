@@ -11,6 +11,8 @@
 [ext_resource type="Script" path="res://scripts/hero/modes/dive_mode.gd" id="9_dive"]
 [ext_resource type="Script" path="res://scripts/hero/modes/knocked_out_mode.gd" id="10_knocked_out"]
 [ext_resource type="Script" path="res://scripts/audio/hero_sounds.gd" id="11_sounds"]
+[ext_resource type="Script" path="res://scripts/hero/modes/dodge_mode.gd" id="12_dodge"]
+[ext_resource type="Script" path="res://scripts/hero/modes/block_mode.gd" id="13_block"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.35
@@ -54,6 +56,12 @@ script = ExtResource("9_dive")
 
 [node name="KnockedOut" type="Node" parent="."]
 script = ExtResource("10_knocked_out")
+
+[node name="Dodge" type="Node" parent="."]
+script = ExtResource("12_dodge")
+
+[node name="Block" type="Node" parent="."]
+script = ExtResource("13_block")
 
 [node name="Model" type="Node3D" parent="." node_paths=PackedStringArray("hero")]
 top_level = true

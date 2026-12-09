@@ -128,6 +128,44 @@ func on_thug_down(thug: Thug, launch: Vector3) -> void:
 			_thug_down.rpc_id(id, thug.net_id, launch)
 
 
+## Our hero parried or dodged `thug`'s punch: it reels for `seconds` (open for
+## a counter) and everyone near sees the spark and the counter cue. The game
+## running the thug applies the stun for real (a copy shows it at once).
+func stun_thug(thug: Thug, hero: Hero, seconds: float, kind: StringName) -> void:
+	var away := thug.global_position - hero.global_position
+	away.y = 0.0
+	away = away.normalized() * 3.0 if away.length() > 0.1 else Vector3.ZERO
+	if thug.puppet and Net.peers().has(thug.run_by):
+		_report_stun.rpc_id(thug.run_by, thug.net_id, away, seconds)
+	thug.stun(seconds, away)
+	show_parry(WorldOrigin.to_world(thug.body_center()), kind, thug.net_id, seconds)
+
+
+## A spark where a hit was turned aside (`kind`: &"parry", &"dodge", &"guard" or
+## &"counter"), with its sound, in every game near it. `net_id` and `seconds`
+## show the counter cue over that thug (0 for none).
+func show_parry(world_position: Vector3, kind: StringName, net_id: int, seconds: float) -> void:
+	_show_parry_here(world_position, kind, net_id, seconds)
+	for id in players_near(world_position):
+		_parry_fx.rpc_id(id, world_position, kind, net_id, seconds)
+
+
+func _show_parry_here(world_position: Vector3, kind: StringName, net_id: int, seconds: float) -> void:
+	var at := WorldOrigin.to_local(world_position)
+	if effects:
+		effects.parry_flash(at, kind)
+	match kind:
+		&"parry":
+			GameAudio.play(&"punch_heavy", at, 0.0, 1.7)
+		&"guard":
+			GameAudio.play(&"punch", at, -3.0, 0.6)
+		&"dodge":
+			GameAudio.play(&"whoosh_punch", at, -2.0, 1.4)
+	var thug := thug_by_id(net_id) if net_id != 0 else null
+	if thug:
+		thug.show_stun_cue(seconds)
+
+
 ## Thugs ask before swinging, so only a couple attack a hero at once.
 func request_attack(hero: Hero) -> bool:
 	var key := hero.get_instance_id()
@@ -243,6 +281,20 @@ func _thug_down(net_id: int, launch: Vector3) -> void:
 	var thug := thug_by_id(net_id)
 	if thug and thug.puppet and thug.run_by == multiplayer.get_remote_sender_id() and not thug.is_down():
 		thug.go_down(launch)
+
+
+## Another player parried or dodged a thug our game runs: it reels.
+@rpc("any_peer", "call_remote", "reliable")
+func _report_stun(net_id: int, away: Vector3, seconds: float) -> void:
+	var thug := thug_by_id(net_id)
+	if thug and not thug.puppet and not thug.is_down():
+		thug.stun(clampf(seconds, 0.0, 3.0), away.limit_length(6.0))
+
+
+## Somewhere near us, a hit was turned aside.
+@rpc("any_peer", "call_remote", "reliable")
+func _parry_fx(world_position: Vector3, kind: StringName, net_id: int, seconds: float) -> void:
+	_show_parry_here(world_position, kind, net_id, clampf(seconds, 0.0, 3.0))
 
 
 ## A thug (whichever game runs it) punched our hero.

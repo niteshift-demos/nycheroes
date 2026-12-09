@@ -3,7 +3,7 @@ extends CharacterBody3D
 ## A superhero that runs, super-speeds, super-jumps, flies, web-swings and fights.
 ##
 ## Movement modes are child HeroMode nodes (OnFoot, Flight, Swing, Melee, Dive,
-## KnockedOut); the active one drives `velocity` from `input` each physics tick.
+## KnockedOut, Dodge, Block); the active one drives `velocity` from `input` each physics tick.
 ## Everything another player needs to see (mode, velocity, facing, web anchor,
 ## health) is plain state. In co-op, other players' heroes are copies whose
 ## state PlayerSync sets from the network instead (`remote_id` is set).
@@ -33,6 +33,8 @@ const HURT_TIME := 0.35
 const STEP_EASE_SPEED := 2.5
 
 var input := HeroInput.new()
+## Dodge cooldown, parry lockout and the counter-attack window.
+var defense: HeroDefense
 ## Yaw the hero faces, in radians (0 = north, which is -Z).
 var facing := 0.0
 var mode: HeroMode
@@ -56,11 +58,13 @@ var water_level := 0.0
 var jump_pressed := false
 var web_pressed := false
 var attack_pressed := false
+var dodge_pressed := false
 
 var _modes := {}
 var _prev_jump := false
 var _prev_web := false
 var _prev_attack := false
+var _prev_dodge := false
 var _prev_position := Vector3.ZERO
 var _was_on_floor := false
 var _regen_delay := 0.0
@@ -70,6 +74,10 @@ var _step_offset := 0.0  # height still to ease up after stepping onto a curb (m
 func _ready() -> void:
 	add_to_group("floating")
 	Combat.register_hero(self)
+	defense = HeroDefense.new()
+	defense.name = "Defense"
+	defense.hero = self
+	add_child(defense)
 	WorldOrigin.shifted.connect(_on_origin_shifted)
 	for child in get_children():
 		if child is HeroMode:
@@ -95,6 +103,8 @@ func _physics_process(delta: float) -> void:
 	_prev_jump = input.jump_held
 	_prev_web = input.web_held
 	_prev_attack = input.attack_held
+	dodge_pressed = input.dodge_held and not _prev_dodge
+	_prev_dodge = input.dodge_held
 	hurt_time = maxf(hurt_time - delta, 0.0)
 	_regen_delay -= delta
 	if _regen_delay <= 0.0:
@@ -190,11 +200,17 @@ func face_toward(direction: Vector3, max_step := INF) -> void:
 func take_hit(damage: float, push: Vector3) -> void:
 	if not can_be_attacked() or mode.name == &"Dive":
 		return
-	health = maxf(health - damage, 0.0)
-	hurt_time = HURT_TIME
+	var taken := mode.filter_hit(damage, push)  # dodging and blocking take less
+	if taken <= 0.0:
+		return
+	var guarded := taken < damage
+	health = maxf(health - taken, 0.0)
+	if not guarded:
+		hurt_time = HURT_TIME
 	_regen_delay = REGEN_DELAY
-	velocity += push
-	hurt.emit(damage)
+	velocity += push * (0.3 if guarded else 1.0)
+	if not guarded:
+		hurt.emit(damage)
 	if health <= 0.0:
 		set_mode(&"KnockedOut")
 

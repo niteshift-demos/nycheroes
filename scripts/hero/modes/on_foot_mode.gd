@@ -60,6 +60,10 @@ func enter(_previous: StringName) -> void:
 func physics_update(delta: float) -> StringName:
 	if hero.input.fly_toggle_pressed:
 		return &"Flight"
+	if hero.dodge_pressed and (hero.get_mode(&"Dodge") as DodgeMode).can_start():
+		return &"Dodge"
+	if hero.input.block_held and not hero.input.attack_held and (hero.get_mode(&"Block") as BlockMode).can_start():
+		return &"Block"
 	if hero.attack_pressed and hero.hurt_time <= 0.0 and not hero.is_in_water():
 		return &"Melee" if hero.is_on_floor() else &"Dive"
 	if _wants_web(delta) and (hero.get_mode(&"Swing") as SwingMode).try_attach():
