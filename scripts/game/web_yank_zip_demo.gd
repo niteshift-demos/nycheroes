@@ -35,6 +35,7 @@ func _ready() -> void:
 	_hero = game.hero
 	_camera = game.hero_camera
 	game.encounters.max_gangs = 0
+	(game.hud.get_node("DebugLabel") as DebugHud).hide()
 	game.place_hero(START, atan2(-AVENUE.x, -AVENUE.z), true)
 	_label = Label.new()
 	_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
