@@ -9,7 +9,7 @@ extends Control
 ##             public game automatically
 ##   Sound     Master, Effects and Ambience volumes, and the sound switch (N)
 ##   Controls  look speed (mouse, or fingers on touch screens), up and down
-##             swapped, and what the keys (or touch buttons) do
+##             swapped, the controls reference, and the first-run tips
 ## Changes apply at once and are remembered (Settings; a slider saves once
 ## it stops moving). Its Co-op button opens the co-op menu instead: one menu
 ## at a time. In single player the game pauses while it's open (the sound
@@ -39,6 +39,7 @@ const SAVE_DELAY := 0.4
 ## browser leaving full screen).
 const REFRESH_INTERVAL := 0.25
 const PAGE_NAMES: Array[String] = ["Game", "Hero", "Sound", "Controls"]
+const CONTROLS_PAGE := 3
 const LEVEL_NAMES: Array[String] = ["Low", "Medium", "High"]
 const TIME_NAMES: Array[String] = ["Dawn", "Day", "Dusk", "Night"]
 const VOLUME_NAMES := {"volume_master": "Master volume", "volume_effects": "Effects", "volume_ambience": "Ambience"}
@@ -54,7 +55,8 @@ const KEYS: Array[Array] = [
 	["O", "options (this menu)"],
 	["N", "sound off and on"],
 	["T", "time of day"],
-	["F1", "free camera (wheel: its speed)"],
+	["H", "open this controls reference"],
+	["F1", "free camera (WASD, Space/C, Shift, wheel speed)"],
 ]
 const DESKTOP_KEYS: Array[Array] = [
 	["Esc", "options too"],
@@ -71,6 +73,17 @@ const TOUCH_HELP: Array[Array] = [
 	["CO-OP", "play with friends"],
 ]
 
+const GAMEPAD_HELP: Array[Array] = [
+	["Left stick", "move"],
+	["Right stick", "look around"],
+	["X", "punch; in the air, a dive attack (push the left stick forward to cancel)"],
+	["A", "jump; hold for a super jump"],
+	["Left bumper, L3", "super speed"],
+	["Y", "fly; A and B go up and down"],
+	["Right trigger", "web swing (hold)"],
+	["Start", "open Options"],
+]
+
 ## Set by Game.
 var coop_panel: CoopPanel
 var quality: Quality
@@ -79,6 +92,7 @@ var time_of_day: TimeOfDay
 var city: CityStreamer
 ## The ?stats text (DebugHud): "Show FPS and stats" shows and hides it.
 var debug_label: Control
+var controls_guide: ControlsGuide
 
 var _touch := false
 var _panel: PanelContainer
@@ -96,6 +110,10 @@ var _stats: Button
 var _public: Button
 var _sound: Button
 var _invert: Button
+var _input_kind: OptionButton
+var _bindings: GridContainer
+var _replay_tips: Button
+var _skip_tips: Button
 var _address: LineEdit
 var _address_go: Button
 var _address_note: Label
@@ -155,11 +173,20 @@ func open(by_key := false) -> void:
 	_set_paused(true)
 	_refresh()
 	_refresh_sliders()
+	if controls_guide:
+		_select_bindings(controls_guide.device_kind)
 	_fit()
 	_fits_left = 2  # (wrapped notes know their height after a layout pass)
 	if by_key:
 		_tabs[_page].grab_focus()
 	toggled.emit(true)
+
+
+## H opens the reference directly and focuses the Controls tab.
+func open_controls() -> void:
+	_show_page(CONTROLS_PAGE)
+	open(true)
+	_tabs[CONTROLS_PAGE].grab_focus()
 
 
 ## Closes the menu. `by_pointer`: with a click or tap, which may capture the
@@ -211,7 +238,10 @@ func use_touch_layout() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not visible or is_typing():
 		return
-	if event.is_action_pressed(&"options_menu") or event.is_action_pressed(&"ui_cancel"):
+	if event.is_action_pressed(&"controls_help"):
+		open_controls()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"options_menu") or event.is_action_pressed(&"ui_cancel"):
 		close()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"coop_menu"):
@@ -294,6 +324,8 @@ func _refresh() -> void:
 	_set_toggle(_public, bool(Settings.get_value("online_public", true)))
 	_set_toggle(_sound, not GameAudio.is_muted())
 	_set_toggle(_invert, ThirdPersonCamera.look_y_sign() < 0.0)
+	_replay_tips.visible = controls_guide != null
+	_skip_tips.visible = controls_guide != null and controls_guide.is_running()
 
 
 func _refresh_sliders() -> void:
@@ -537,33 +569,74 @@ func _sound_page() -> VBoxContainer:
 
 func _controls_page() -> VBoxContainer:
 	var page := _page_box()
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 8)
+	page.add_child(actions)
+	_input_kind = OptionButton.new()
+	for title: String in ["Keyboard + mouse", "Touch", "Gamepad"]:
+		_input_kind.add_item(title)
+	_input_kind.item_selected.connect(_select_bindings)
+	actions.add_child(_input_kind)
+	_replay_tips = Button.new()
+	_replay_tips.text = "Replay tips"
+	_replay_tips.visible = false
+	_replay_tips.pressed.connect(func() -> void:
+		controls_guide.replay()
+		close(true))
+	actions.add_child(_replay_tips)
+	_skip_tips = Button.new()
+	_skip_tips.text = "Skip tips"
+	_skip_tips.visible = false
+	_skip_tips.pressed.connect(func() -> void:
+		controls_guide.finish()
+		close(true))
+	actions.add_child(_skip_tips)
+	if _touch:
+		for button: Button in [_input_kind, _replay_tips, _skip_tips]:
+			button.custom_minimum_size.y = 44.0
+
+	_bindings = GridContainer.new()
+	_bindings.columns = 2
+	_bindings.add_theme_constant_override("h_separation", 14)
+	_bindings.add_theme_constant_override("v_separation", 4)
+	page.add_child(_bindings)
+	_select_bindings(ControlsGuide.DeviceKind.TOUCH if _touch else ControlsGuide.DeviceKind.KEYBOARD)
+
 	var key := "look_touch" if _touch else "look_mouse"
 	var slider := _slider(25.0, 300.0, 5.0, func(value: float) -> void: _save_later(key, value / 100.0))
 	_sliders[key] = slider
 	_row(page, "Look speed", slider.get_parent())
 	_invert = _switch(func(on: bool) -> void: Settings.set_value("invert_y", on))
 	_row(page, "Swap looking up and down", _invert)
-	var help := GridContainer.new()
-	help.columns = 2
-	help.add_theme_constant_override("h_separation", 16)
-	help.add_theme_constant_override("v_separation", 3)
-	var lines: Array[Array] = []
-	lines.assign(TOUCH_HELP if _touch else KEYS + (DESKTOP_KEYS if not Device.is_web() else []))
+	return page
+
+
+func _select_bindings(index: int) -> void:
+	_input_kind.select(index)
+	for child in _bindings.get_children():
+		child.free()
+	var lines := KEYS
+	match index:
+		ControlsGuide.DeviceKind.KEYBOARD:
+			if not Device.is_web():
+				lines = KEYS + DESKTOP_KEYS
+		ControlsGuide.DeviceKind.TOUCH:
+			lines = TOUCH_HELP
+		ControlsGuide.DeviceKind.GAMEPAD:
+			lines = GAMEPAD_HELP
 	for line in lines:
 		var name := Label.new()
 		name.text = line[0]
 		name.add_theme_color_override("font_color", KEY_COLOR)
 		name.add_theme_font_size_override("font_size", 14)
-		help.add_child(name)
+		_bindings.add_child(name)
 		var what := Label.new()
 		what.text = line[1]
+		what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		what.add_theme_font_size_override("font_size", 14)
-		what.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.8))
-		help.add_child(what)
-	var heading := _note("TOUCH CONTROLS" if _touch else "KEYS")
-	page.add_child(heading)
-	page.add_child(help)
-	return page
+		_bindings.add_child(what)
+	_fits_left = 2
 
 
 func _page_box() -> VBoxContainer:
