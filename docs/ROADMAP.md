@@ -2241,9 +2241,9 @@ deployed); in a computer's browser the co-op menu links to it.
   so that changes nothing else.
 - **Renderer:** the Compatibility renderer, as on the web (OpenGL 3.3), so
   all three look the same and every custom shader works unchanged. The
-  page's head_include, the JavaScript calls and the stretched-blit fix only
-  run in the browser. The exe draws Times Square at about 500 FPS at
-  1600x900 on the dev machine.
+  custom HTML shell (`tools/web/game.html`), the JavaScript calls and the
+  stretched-blit fix only run in the browser. The exe draws Times Square
+  at about 500 FPS at 1600x900 on the dev machine.
 - **City tiles:** streamed from https://nycheroes.party/tiles/ like the web
   build (the build id in the URLs, the same retries; `--tiles_url=URL` for
   another server). Each tile and the canopy map is kept in

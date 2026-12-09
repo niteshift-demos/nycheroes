@@ -59,8 +59,9 @@ $GODOT_HEAD_INCLUDE
 	#canvas {
 		display: block; position: fixed; inset: 0; margin: 0; padding: 0; border: 0;
 		touch-action: none; user-select: none; -webkit-touch-callout: none;
+		-webkit-tap-highlight-color: transparent;
 	}
-	#canvas:focus-visible { outline-offset: -3px; }
+	#canvas:focus-visible { outline: none; }
 	body.playing { overflow: hidden; overscroll-behavior: none; }
 	#safe-area {
 		position: fixed; visibility: hidden; pointer-events: none;
@@ -123,7 +124,7 @@ $GODOT_HEAD_INCLUDE
 	<div class="panel">
 		<h2 id="rotate-title">Turn your device sideways to play</h2>
 		<p id="ios-tip" hidden>For full screen, tap Share, then Add to Home Screen.</p>
-		<button id="rotate-fullscreen" type="button" hidden>Go full screen</button>
+		<button id="rotate-fullscreen" type="button" hidden>Tap anywhere for full screen</button>
 	</div>
 </section>
 <div id="safe-area" aria-hidden="true"></div>
@@ -226,8 +227,10 @@ $GODOT_HEAD_INCLUDE
 		},
 	};
 	window.nycPage.setTouch(touch);
+	const device = Math.min(screen.width, screen.height) < 600 ? 'phone' : 'tablet';
+	document.getElementById('rotate-title').textContent = `Turn your ${device} sideways to play`;
 	rotateFullscreen.hidden = !canFullscreen;
-	rotateFullscreen.addEventListener('click', enterFullscreen);
+	document.getElementById('nyc-rotate').addEventListener('click', enterFullscreen);
 	document.getElementById('ios-tip').hidden = canFullscreen || !ios;
 
 	// Godot arms its fullscreen button on touch-down. The browser requires
@@ -237,7 +240,7 @@ $GODOT_HEAD_INCLUDE
 		firstTap = false;
 		armed = false;
 	}, true);
-	for (const eventName of ['gesturestart', 'dblclick', 'contextmenu']) {
+	for (const eventName of ['gesturestart', 'dblclick', 'contextmenu', 'selectstart']) {
 		canvas.addEventListener(eventName, event => event.preventDefault(), { passive: false });
 	}
 
