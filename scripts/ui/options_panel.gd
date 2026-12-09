@@ -61,7 +61,7 @@ const DESKTOP_KEYS: Array[Array] = [
 	["F11", "full screen"],
 ]
 const TOUCH_HELP: Array[Array] = [
-	["Left side", "move: the stick follows your thumb"],
+	["Left side", "move: the stick follows your thumb"],  # (STICK_SIDE: Right side when mirrored)
 	["Drag elsewhere", "look around"],
 	["PUNCH", "punch; DIVE in the air (push the stick up to call it off)"],
 	["JUMP", "hold for a super jump; UP while flying"],
@@ -96,6 +96,9 @@ var _stats: Button
 var _public: Button
 var _sound: Button
 var _invert: Button
+var _left_handed: Button
+## The Controls help's first line names the stick's side (see _show_stick_side).
+var _stick_side: Label
 var _address: LineEdit
 var _address_go: Button
 var _address_note: Label
@@ -108,6 +111,8 @@ var _refresh_cooldown := 0.0
 var _unsaved := {}  # setting key -> value
 var _save_at := 0
 var _fits_left := 0
+## The names of the rows (_row), whose width gives way when the rows stack.
+var _row_names: Array[Label] = []
 
 
 ## Adds the "options_menu" action: O (and Esc in the desktop builds, where
@@ -202,6 +207,7 @@ func use_touch_layout() -> void:
 	_quality_buttons.clear()
 	_time_buttons.clear()
 	_sliders.clear()
+	_row_names.clear()
 	_build()
 	if visible:
 		_refresh()
@@ -294,6 +300,15 @@ func _refresh() -> void:
 	_set_toggle(_public, bool(Settings.get_value("online_public", true)))
 	_set_toggle(_sound, not GameAudio.is_muted())
 	_set_toggle(_invert, ThirdPersonCamera.look_y_sign() < 0.0)
+	_set_toggle(_left_handed, bool(Settings.get_value("touch_left_handed", false)))
+	_show_stick_side()
+
+
+## The Controls help says which side the stick is on (the left-handed layout
+## puts it on the right).
+func _show_stick_side() -> void:
+	if _stick_side:
+		_stick_side.text = "Right side" if bool(Settings.get_value("touch_left_handed", false)) else "Left side"
 
 
 func _refresh_sliders() -> void:
@@ -345,12 +360,13 @@ func _show_page(index: int) -> void:
 func _fit() -> void:
 	if _panel == null or not is_inside_tree():
 		return
-	var area := Rect2(Vector2.ZERO, size)
-	if _touch:
-		var insets := Device.safe_area_css() * (Device.pixel_ratio() / get_window().content_scale_factor)
-		area = Rect2(area.position + Vector2(insets.x, insets.y), area.size - Vector2(insets.x + insets.z, insets.y + insets.w))
-	area = area.grow(-8.0)
-	var width := minf(WIDTH, area.size.x)
+	var area := PanelFit.safe_rect(self, _touch)
+	var width := PanelFit.width_in(self, area, WIDTH)
+	# Upright on a phone the rows stack: a name over its control.
+	var narrow := _touch and width < PanelFit.NARROW
+	PanelFit.stack_rows(_panel, narrow)
+	for name: Label in _row_names:
+		name.custom_minimum_size.x = 0.0 if narrow else (200.0 if _touch else 280.0)
 	var content := 0.0
 	for page in _pages:
 		content = maxf(content, page.get_combined_minimum_size().y)
@@ -543,6 +559,8 @@ func _controls_page() -> VBoxContainer:
 	_row(page, "Look speed", slider.get_parent())
 	_invert = _switch(func(on: bool) -> void: Settings.set_value("invert_y", on))
 	_row(page, "Swap looking up and down", _invert)
+	if _touch:
+		_touch_layout_rows(page)
 	var help := GridContainer.new()
 	help.columns = 2
 	help.add_theme_constant_override("h_separation", 16)
@@ -555,8 +573,13 @@ func _controls_page() -> VBoxContainer:
 		name.add_theme_color_override("font_color", KEY_COLOR)
 		name.add_theme_font_size_override("font_size", 14)
 		help.add_child(name)
+		if line[0] == "Left side":
+			_stick_side = name
 		var what := Label.new()
 		what.text = line[1]
+		what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # (a phone held upright is narrow)
+		what.custom_minimum_size.x = 120.0
+		what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		what.add_theme_font_size_override("font_size", 14)
 		what.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.8))
 		help.add_child(what)
@@ -564,6 +587,22 @@ func _controls_page() -> VBoxContainer:
 	page.add_child(heading)
 	page.add_child(help)
 	return page
+
+
+## TouchControls' layout: mirrored for the left hand, button size and opacity.
+func _touch_layout_rows(page: VBoxContainer) -> void:
+	_left_handed = _switch(func(on: bool) -> void:
+		Settings.set_value("touch_left_handed", on)
+		_show_stick_side())
+	_row(page, "Left-handed layout", _left_handed)
+	var size_slider := _slider(TouchControls.SCALE_MIN * 100.0, TouchControls.SCALE_MAX * 100.0, 5.0,
+		func(value: float) -> void: _save_later("touch_scale", value / 100.0))
+	_sliders["touch_scale"] = size_slider
+	_row(page, "Button size", size_slider.get_parent())
+	var opacity := _slider(TouchControls.OPACITY_MIN * 100.0, 100.0, 5.0,
+		func(value: float) -> void: _save_later("touch_opacity", value / 100.0))
+	_sliders["touch_opacity"] = opacity
+	_row(page, "Button opacity", opacity.get_parent())
 
 
 func _page_box() -> VBoxContainer:
@@ -574,10 +613,11 @@ func _page_box() -> VBoxContainer:
 
 
 ## A row: a name on the left, then `control`. Returns the row.
-func _row(page: VBoxContainer, label: String, control: Control) -> HBoxContainer:
-	var row := HBoxContainer.new()
+func _row(page: VBoxContainer, label: String, control: Control) -> BoxContainer:
+	var row := PanelFit.stackable(BoxContainer.new())
 	row.add_theme_constant_override("separation", 12)
 	var name := Label.new()
+	_row_names.append(name)
 	name.text = label
 	name.custom_minimum_size.x = 200.0 if _touch else 280.0
 	name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

@@ -4,10 +4,13 @@ extends Control
 ##
 ## A floating stick on the left: it appears where the thumb lands in the left
 ## part of the screen, and follows a thumb that slides past its rim. Dragging
-## anywhere else turns the camera. Buttons on the right:
+## anywhere else turns the camera. Buttons on the right (the options menu's
+## "Left-handed layout" swaps the two sides; "Button size" and "Button
+## opacity" change how big and how solid they are; each button has a small
+## drawn icon as well as its word, and FLY and SPEED show a tick when on):
 ##   PUNCH  attack (a dive attack in the air: the label then says DIVE)
 ##   JUMP   jump (hold for a super jump); while flying it's UP
-##   DOWN   descend, while flying
+##   DOWN   descend, while flying (it takes WEB's place)
 ##   WEB    web (hold to swing), not while flying
 ##   FLY    fly_toggle (lit while flying)
 ##   SPEED  super speed as a toggle (lit while on): it stays on until tapped
@@ -52,11 +55,35 @@ const MARGIN := 14.0
 const MIN_PITCH := -1.4
 const MAX_PITCH := 1.2
 
-const FILL := Color(0.0, 0.0, 0.0, 0.38)
+## Dark enough to read white labels over a bright daytime sky.
+const FILL := Color(0.0, 0.0, 0.0, 0.5)
 const FILL_PRESSED := Color(1.0, 1.0, 1.0, 0.38)
 ## GameHud.MARKER_COLOR, for buttons that are switched on.
 const FILL_ON := Color(1.0, 0.35, 0.25, 0.6)
-const RING := Color(1.0, 1.0, 1.0, 0.6)
+const RING := Color(1.0, 1.0, 1.0, 0.75)
+
+## The layout settings (OptionsPanel's Controls page): button size (times the
+## usual) and opacity, and the mirrored layout for left-handed players.
+const SCALE_MIN := 0.8
+const SCALE_MAX := 1.4
+const OPACITY_MIN := 0.3
+## No button is drawn smaller than this scale, whatever the screen: the
+## smallest round button is then 46 UI (CSS) pixels across, a finger's width.
+const FLOOR_SCALE := 0.75
+## Where the layout's buttons reach from the bottom corner, at scale 1: the
+## top of FLY, and (across) JUMP's far edge, in UI pixels. They set how far
+## the buttons can grow on a small screen before they'd touch the top bar,
+## or the stick.
+const REACH_UP := 257.0
+const REACH_ACROSS := 184.0
+## When the top bar can't fit beside GameHud's health bar (a phone held
+## upright, or a small one with notches) it drops HEALTH_ROW below it.
+const HEALTH_ROW := 52.0
+const BAR_GAP := 10.0
+const BAR_MARGIN := 12.0
+## How long the "drag to look" hint stays up the first time (s).
+const HINT_TIME := 10.0
+const HINT_SETTING := "touch_hint_seen"
 
 
 class TouchButton:
@@ -97,6 +124,12 @@ var started_by_touch := false
 ## The screen's notches and rounded corners, in UI pixels (left, top, right,
 ## bottom): the buttons and GameHud keep clear of them.
 var safe_insets := Vector4.ZERO
+## Where the top bar (speaker, full screen, CO-OP, gear) ends: GameHud's
+## notices go under it.
+var top_bar_bottom := 54.0
+## The top bar is on a row of its own, below the health bar (GameHud then puts
+## "Thugs down" beside the bar, not under it).
+var top_bar_dropped := false
 
 var _font: Font
 var _buttons: Array[TouchButton] = []
@@ -125,6 +158,11 @@ var _muted := false
 ## The options menu's look speed, and -1 with up and down swapped.
 var _look_scale := 1.0
 var _look_y := 1.0
+## The layout settings, and the scale the buttons really get on this screen.
+var _left_handed := false
+var _setting_scale := 1.0
+var _scale := 1.0
+var _hint_left := 0.0
 
 
 func _ready() -> void:
@@ -154,9 +192,14 @@ func _ready() -> void:
 	if options_panel:
 		options_panel.toggled.connect(_on_menu_toggled)
 	_read_look_settings()
+	_read_layout_settings()
+	_hint_left = 0.0 if bool(Settings.get_value(HINT_SETTING, false)) else HINT_TIME
 	Settings.changed.connect(func(key: String) -> void:
 		if key in ["look_touch", "invert_y"]:
-			_read_look_settings())
+			_read_look_settings()
+		elif key in ["touch_left_handed", "touch_scale", "touch_opacity"]:
+			_read_layout_settings()
+			_layout())
 	_can_fullscreen = Device.can_fullscreen()
 	_poll_page()
 	_update_hero_state(0.0)
@@ -187,6 +230,11 @@ func _input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	_update_hero_state(delta)
 	var speed: TouchButton = _by_id[&"speed"]
+	if _hint_left > 0.0 and not _is_loading():
+		_hint_left -= delta
+		if _hint_left <= 0.0:
+			Settings.set_value(HINT_SETTING, true)
+		queue_redraw()
 	_stick_idle = _stick_idle + delta if _stick_touch == -1 else 0.0
 	if speed.on and _stick_idle > SPEED_IDLE_OFF:
 		_set_toggle(speed, false)
@@ -216,11 +264,9 @@ func _touch_down(index: int, at: Vector2) -> void:
 	var button := _button_at(at)
 	if button:
 		_press(button, index, at)
-	elif at.x < size.x * STICK_ZONE and _stick_touch == -1:
+	elif _in_stick_zone(at) and _stick_touch == -1:
 		_stick_touch = index
-		var reach := STICK_RADIUS + 6.0
-		_stick_center = Vector2(clampf(at.x, safe_insets.x + reach, size.x - reach),
-			clampf(at.y, reach, size.y - safe_insets.w - reach))
+		_stick_center = _clamp_to_safe_area(at)
 		_move_stick(at)
 	elif _look_touch == -1:
 		_look_touch = index
@@ -257,10 +303,36 @@ func _touch_drag(index: int, at: Vector2, relative: Vector2) -> void:
 			_look_touch = index
 
 
+## The side of the screen that grabs the stick (the other turns the camera).
+## The loading screen (a sibling in the HUD) hasn't left yet: the hint waits.
+func _is_loading() -> bool:
+	return get_parent() != null and get_parent().has_node("LoadingScreen")
+
+
+func _in_stick_zone(at: Vector2) -> bool:
+	return at.x > size.x * (1.0 - STICK_ZONE) if _left_handed else at.x < size.x * STICK_ZONE
+
+
+## Where the stick's center may be: its ring wholly inside the safe area.
+func _clamp_to_safe_area(point: Vector2) -> Vector2:
+	var reach := STICK_RADIUS + 6.0
+	return Vector2(clampf(point.x, safe_insets.x + reach, size.x - safe_insets.z - reach),
+		clampf(point.y, safe_insets.y + reach, size.y - safe_insets.w - reach))
+
+
 func _look(relative: Vector2) -> void:
+	_hint_left = 0.0
+	if not bool(Settings.get_value(HINT_SETTING, false)):
+		Settings.set_value(HINT_SETTING, true)  # (it's learned)
 	var turn := LOOK_SPEED * _look_scale
 	camera_rig.yaw -= relative.x * turn
 	camera_rig.pitch = clampf(camera_rig.pitch - relative.y * turn * LOOK_PITCH_SHARE * _look_y, MIN_PITCH, MAX_PITCH)
+
+
+func _read_layout_settings() -> void:
+	_left_handed = bool(Settings.get_value("touch_left_handed", false))
+	_setting_scale = clampf(float(Settings.get_value("touch_scale", 1.0)), SCALE_MIN, SCALE_MAX)
+	self_modulate.a = clampf(float(Settings.get_value("touch_opacity", 1.0)), OPACITY_MIN, 1.0)
 
 
 func _read_look_settings() -> void:
@@ -269,13 +341,16 @@ func _read_look_settings() -> void:
 
 
 func _move_stick(at: Vector2) -> void:
+	var radius := STICK_RADIUS
 	var offset := at - _stick_center
-	if offset.length() > STICK_RADIUS:
-		# The stick follows a thumb that slides past its rim.
-		_stick_center = at - offset.normalized() * STICK_RADIUS
+	if offset.length() > radius:
+		# The stick follows a thumb that slides past its rim, but stays whole
+		# on the screen, clear of notches: the thumb may go on into them.
+		_stick_center = _clamp_to_safe_area(at - offset.normalized() * radius)
 		offset = at - _stick_center
-	_stick_knob = at
-	_set_stick(offset / STICK_RADIUS)
+	var pushed := offset.limit_length(radius)
+	_stick_knob = _stick_center + pushed  # (drawn inside the ring)
+	_set_stick(pushed / radius)
 	queue_redraw()
 
 
@@ -301,6 +376,7 @@ func _press(button: TouchButton, index: int, at: Vector2) -> void:
 	button.touch = index
 	button.touch_start = at
 	_by_touch[index] = button
+	Input.vibrate_handheld(12)  # (a tick under the thumb, where the phone can)
 	match button.id:
 		&"coop":
 			_send_action(&"coop_menu")
@@ -434,36 +510,77 @@ func _layout() -> void:
 		# overlay never reached the game.
 		_portrait = portrait
 		_release_all()
-	var right := size.x - safe_insets.z - MARGIN
-	var bottom := size.y - safe_insets.w - MARGIN
-	# A thumb's arc around PUNCH in the bottom right corner.
-	var punch := Vector2(right - 44.0, bottom - 44.0)
-	_place(&"punch", punch, 44.0)
-	_place(&"jump", punch + Vector2(-104.0, 8.0), 36.0)
-	_place(&"down", punch + Vector2(-190.0, 8.0), 32.0)
-	_place(&"web", punch + Vector2(6.0, -100.0), 36.0)
-	_place(&"speed", punch + Vector2(-88.0, -84.0), 31.0)
-	_place(&"fly", punch + Vector2(-14.0, -182.0), 31.0)
-	# The gear in the top right corner, co-op to its left, then full screen
-	# and the speaker.
+	# The top bar (speaker, full screen, CO-OP, gear) sits right of GameHud's
+	# health bar; where that room is too narrow even for plain 44 px buttons,
+	# it drops to a row of its own below the health bar.
+	var edge_right := size.x - safe_insets.z - BAR_MARGIN
+	var room := edge_right - (safe_insets.x + GameHud.TOUCH_HUD_RIGHT) - 8.0
+	var show_fullscreen := _can_fullscreen and not _fullscreen
+	var bar := 44.0 * clampf(_setting_scale, 1.0, 1.3)
+	if _bar_width(bar, show_fullscreen) > room:
+		bar = 44.0
+	top_bar_dropped = _bar_width(bar, show_fullscreen) > room
 	var top := safe_insets.y + 10.0
-	var options := Rect2(size.x - safe_insets.z - 12.0 - 44.0, top, 44.0, 44.0)
+	if top_bar_dropped:
+		top += HEALTH_ROW
+	# The buttons grow with the setting, but not so far that FLY would reach
+	# the top bar or JUMP the stick on a small screen.
+	var bottom := size.y - safe_insets.w - MARGIN
+	var stick_width := 2.0 * STICK_RADIUS + 30.0 + MARGIN
+	var fit_up := (bottom - top - bar - 8.0) / REACH_UP
+	var fit_across := (size.x - safe_insets.x - safe_insets.z - 2.0 * MARGIN - stick_width) / REACH_ACROSS
+	_scale = maxf(minf(_setting_scale, minf(fit_up, fit_across)), FLOOR_SCALE)
+	# Right-handed: the buttons' arc in the bottom right corner, the stick on
+	# the left. Left-handed mirrors them: `mirror` flips an offset from PUNCH.
+	var mirror := -1.0 if _left_handed else 1.0
+	var edge := safe_insets.x + MARGIN if _left_handed else size.x - safe_insets.z - MARGIN
+	var punch := Vector2(edge - mirror * 44.0 * _scale, bottom - 44.0 * _scale)
+	_place(&"punch", punch, 44.0)
+	_place(&"jump", punch + _arc(-104.0, 8.0, mirror), 36.0)
+	# DOWN takes WEB's place while flying (only one of them shows).
+	_place(&"down", punch + _arc(6.0, -100.0, mirror), 36.0)
+	_place(&"web", punch + _arc(6.0, -100.0, mirror), 36.0)
+	_place(&"speed", punch + _arc(-88.0, -84.0, mirror), 31.0)
+	_place(&"fly", punch + _arc(-14.0, -182.0, mirror), 31.0)
+	# The gear in the top right corner, co-op to its left, then full screen
+	# and the speaker (they stay on the right for either hand: the stick and
+	# GameHud's notices own the left).
+	var bar_scale := bar / 44.0
+	var gap := BAR_GAP
+	var options := Rect2(edge_right - bar, top, bar, bar)
 	(_by_id[&"options"] as TouchButton).rect = options
-	var coop := Rect2(options.position.x - 10.0 - 84.0, top, 84.0, 44.0)
+	var coop := Rect2(options.position.x - gap - 84.0 * bar_scale, top, 84.0 * bar_scale, bar)
 	(_by_id[&"coop"] as TouchButton).rect = coop
 	var fullscreen: TouchButton = _by_id[&"fullscreen"]
-	fullscreen.rect = Rect2(coop.position.x - 10.0 - 44.0, top, 44.0, 44.0)
-	fullscreen.shown = _can_fullscreen and not _fullscreen
+	fullscreen.rect = Rect2(coop.position.x - gap - bar, top, bar, bar)
+	fullscreen.shown = show_fullscreen
 	var left_of := fullscreen.rect.position.x if fullscreen.shown else coop.position.x
-	(_by_id[&"sound"] as TouchButton).rect = Rect2(left_of - 10.0 - 44.0, top, 44.0, 44.0)
-	_stick_home = Vector2(safe_insets.x + MARGIN + 30.0 + STICK_RADIUS, bottom - 20.0 - STICK_RADIUS)
+	(_by_id[&"sound"] as TouchButton).rect = Rect2(left_of - gap - bar, top, bar, bar)
+	var stick_x := safe_insets.x + MARGIN + 30.0 + STICK_RADIUS
+	if _left_handed:
+		stick_x = size.x - safe_insets.z - MARGIN - 30.0 - STICK_RADIUS
+	_stick_home = Vector2(stick_x, bottom - 20.0 - STICK_RADIUS)
+	top_bar_bottom = top + bar
 	queue_redraw()
+
+
+## The top bar's width with buttons `bar` px high: the gear, CO-OP (a pill
+## 84/44 of that wide), the speaker, and full screen where the page can.
+func _bar_width(bar: float, with_fullscreen: bool) -> float:
+	var buttons := 3 if with_fullscreen else 2
+	return buttons * (bar + BAR_GAP) + 84.0 * bar / 44.0
+
+
+## An offset from PUNCH along the thumb's arc, scaled, and flipped for the
+## left hand.
+func _arc(x: float, y: float, mirror: float) -> Vector2:
+	return Vector2(x * mirror, y) * _scale
 
 
 func _place(id: StringName, center: Vector2, radius: float) -> void:
 	var button: TouchButton = _by_id[id]
 	button.center = center
-	button.radius = radius
+	button.radius = radius * _scale
 
 
 func _add(id: StringName, label: String, action: StringName, toggle := false, drag_looks := false) -> void:
@@ -492,6 +609,7 @@ func _button_at(at: Vector2) -> TouchButton:
 
 func _draw() -> void:
 	_draw_stick()
+	_draw_look_hint()
 	for button in _buttons:
 		if button.shown:
 			_draw_button(button)
@@ -499,13 +617,29 @@ func _draw() -> void:
 
 func _draw_stick() -> void:
 	if _stick_touch == -1:
-		# Where the stick usually goes, faintly.
-		draw_arc(_stick_home, STICK_RADIUS, 0.0, TAU, 48, Color(1.0, 1.0, 1.0, 0.22), 2.0, true)
-		draw_circle(_stick_home, KNOB_RADIUS * 0.8, Color(1.0, 1.0, 1.0, 0.12), true, -1.0, true)
+		# Where the stick usually goes, faintly, and what it's for.
+		draw_arc(_stick_home, STICK_RADIUS, 0.0, TAU, 48, Color(1.0, 1.0, 1.0, 0.35), 2.0, true)
+		draw_circle(_stick_home, KNOB_RADIUS * 0.8, Color(1.0, 1.0, 1.0, 0.18), true, -1.0, true)
+		_draw_text("MOVE", _stick_home + Vector2(0.0, -STICK_RADIUS - 8.0), 12, Color(1.0, 1.0, 1.0, 0.7))
 		return
 	draw_circle(_stick_center, STICK_RADIUS, Color(0.0, 0.0, 0.0, 0.25), true, -1.0, true)
 	draw_arc(_stick_center, STICK_RADIUS, 0.0, TAU, 48, Color(1.0, 1.0, 1.0, 0.45), 2.5, true)
 	draw_circle(_stick_knob, KNOB_RADIUS, Color(1.0, 1.0, 1.0, 0.55), true, -1.0, true)
+
+
+## The first visits' reminder that a drag anywhere else turns the camera: it
+## fades out on the first turn, or after HINT_TIME.
+func _draw_look_hint() -> void:
+	if _hint_left <= 0.0 or _is_loading():
+		return
+	var alpha := clampf(_hint_left, 0.0, 1.0) * 0.9
+	var text := "Drag here to look around"
+	var at := Vector2(size.x * (0.35 if _left_handed else 0.65), size.y * 0.3)
+	_draw_text(text, at, 16, Color(1.0, 1.0, 1.0, alpha))
+	# A little arrow either way.
+	for side in [-1.0, 1.0]:
+		var tip: Vector2 = at + Vector2(side * 110.0, 18.0)
+		_stroke(PackedVector2Array([tip + Vector2(-side * 8.0, -7.0), tip, tip + Vector2(-side * 8.0, 7.0)]), alpha, 2.0)
 
 
 func _draw_button(button: TouchButton) -> void:
@@ -514,7 +648,11 @@ func _draw_button(button: TouchButton) -> void:
 	if button.is_round():
 		var fill := FILL_PRESSED if pressed else (FILL_ON if button.on else FILL)
 		draw_circle(center, button.radius, fill, true, -1.0, true)
-		draw_arc(center, button.radius - 1.0, 0.0, TAU, 40, RING, 2.5, true)
+		draw_arc(center, button.radius - 1.0, 0.0, TAU, 40, RING, 3.0 if button.on else 2.5, true)
+		if button.on:
+			# Not by colour alone: a second ring and a tick.
+			draw_arc(center, button.radius - 6.0, 0.0, TAU, 40, Color.WHITE, 2.0, true)
+			_draw_tick(center + Vector2(0.7, -0.7) * button.radius)
 	else:
 		var muted := button.id == &"sound" and _muted
 		draw_style_box(_pill_style_pressed if pressed else (_pill_style_on if muted else _pill_style), button.rect)
@@ -528,11 +666,70 @@ func _draw_button(button: TouchButton) -> void:
 	if button.id == &"options":
 		_draw_gear_icon(center)
 		return
-	var font_size := 15 if button.radius >= 40.0 else 13
-	var width := _font.get_string_size(button.label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x
-	var at := center + Vector2(-width * 0.5, font_size * 0.36)
-	draw_string_outline(_font, at, button.label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, 3, Color.BLACK)
-	draw_string(_font, at, button.label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, Color.WHITE)
+	if button.is_round():
+		# An icon above the word.
+		var unit := button.radius * 0.26
+		_draw_glyph(button, center + Vector2(0.0, -button.radius * 0.28), unit)
+		var font_size := roundi((16.0 if button.radius >= 40.0 * _scale else 14.0) * clampf(_scale, 0.9, 1.25))
+		_draw_text(button.label, center + Vector2(0.0, button.radius * 0.5), font_size, Color.WHITE)
+	else:
+		_draw_text(button.label, center + Vector2(0.0, 5.0), 14, Color.WHITE)
+
+
+## Text centred on `at` (its middle line), outlined to read over the city.
+func _draw_text(text: String, at: Vector2, font_size: int, color: Color) -> void:
+	var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x
+	var origin := at + Vector2(-width * 0.5, font_size * 0.36)
+	draw_string_outline(_font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, 3, Color(0.0, 0.0, 0.0, color.a))
+	draw_string(_font, origin, text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size, color)
+
+
+## A white stroke with a dark edge under it, so it reads on any background.
+func _stroke(points: PackedVector2Array, alpha := 1.0, width := 2.5) -> void:
+	draw_polyline(points, Color(0.0, 0.0, 0.0, alpha * 0.7), width + 2.0, true)
+	draw_polyline(points, Color(1.0, 1.0, 1.0, alpha), width, true)
+
+
+## The small picture over a button's word: JUMP and UP a chevron up, DOWN one
+## down, PUNCH a burst (a down arrow as DIVE), WEB a web, FLY wings, SPEED a
+## bolt. `unit` is its half size.
+func _draw_glyph(button: TouchButton, c: Vector2, unit: float) -> void:
+	var u := unit
+	match button.id:
+		&"jump":
+			_stroke(PackedVector2Array([c + Vector2(-u, u * 0.5), c + Vector2(0.0, -u * 0.6), c + Vector2(u, u * 0.5)]))
+			if button.label == "JUMP":
+				_stroke(PackedVector2Array([c + Vector2(-u, u * 1.3), c + Vector2(0.0, u * 0.2), c + Vector2(u, u * 1.3)]))
+		&"down":
+			_stroke(PackedVector2Array([c + Vector2(-u, -u * 0.5), c + Vector2(0.0, u * 0.6), c + Vector2(u, -u * 0.5)]))
+		&"punch":
+			if button.label == "DIVE":
+				_stroke(PackedVector2Array([c + Vector2(0.0, -u), c + Vector2(0.0, u)]))
+				_stroke(PackedVector2Array([c + Vector2(-u * 0.8, u * 0.2), c + Vector2(0.0, u), c + Vector2(u * 0.8, u * 0.2)]))
+			else:
+				var burst := PackedVector2Array()
+				for i in 17:
+					burst.append(c + Vector2.from_angle(TAU * i / 16.0 - PI * 0.5) * (u * 1.2 if i % 2 == 0 else u * 0.55))
+				_stroke(burst, 1.0, 2.0)
+		&"web":
+			for i in 3:
+				var spoke := Vector2.from_angle(PI * i / 3.0) * u * 1.2
+				_stroke(PackedVector2Array([c - spoke, c + spoke]), 1.0, 1.8)
+			draw_arc(c, u * 0.7, 0.0, TAU, 12, Color(1.0, 1.0, 1.0, 0.95), 1.8, true)
+		&"fly":
+			# Wings spread, from the body out and back.
+			_stroke(PackedVector2Array([c + Vector2(-u * 1.5, u * 0.4), c + Vector2(-u * 0.5, -u * 0.4), c + Vector2(0.0, u * 0.1),
+				c + Vector2(u * 0.5, -u * 0.4), c + Vector2(u * 1.5, u * 0.4)]))
+		&"speed":
+			_stroke(PackedVector2Array([c + Vector2(u * 0.4, -u * 1.2), c + Vector2(-u * 0.6, u * 0.1), c + Vector2(u * 0.3, u * 0.1),
+				c + Vector2(-u * 0.4, u * 1.2)]))
+
+
+## A tick on a dark dot at the top right of a button that's switched on.
+func _draw_tick(at: Vector2) -> void:
+	draw_circle(at, 9.0, Color(0.0, 0.0, 0.0, 0.85), true, -1.0, true)
+	draw_arc(at, 9.0, 0.0, TAU, 20, Color.WHITE, 1.5, true)
+	draw_polyline(PackedVector2Array([at + Vector2(-4.0, 0.5), at + Vector2(-1.0, 3.5), at + Vector2(4.5, -3.0)]), Color.WHITE, 2.0, true)
 
 
 ## Four corner brackets.

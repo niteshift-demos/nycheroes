@@ -92,7 +92,7 @@ func _exit_tree() -> void:
 
 
 func _process(_delta: float) -> void:
-	if not line_edit.is_visible_in_tree():
+	if not line_edit.is_visible_in_tree() or _scrolled_out():
 		if _shown:
 			_shown = false
 			if _owner == self:  # (unless another shows in it now)
@@ -116,6 +116,19 @@ func _process(_delta: float) -> void:
 	var font_size := maxf(16.0, line_edit.get_theme_font_size("font_size") * to_screen.get_scale().y / ratio)
 	_api.show(rect.position.x, rect.position.y, rect.size.x, rect.size.y, font_size,
 		line_edit.text, line_edit.placeholder_text, line_edit.max_length, capitals)
+
+
+## The LineEdit sits in a ScrollContainer (a menu on a short screen) and isn't
+## wholly in view: the browser's box, drawn over the canvas, would poke out of
+## the panel, so it waits until the page is scrolled to it.
+func _scrolled_out() -> bool:
+	var parent := line_edit.get_parent()
+	while parent and not parent is ScrollContainer:
+		parent = parent.get_parent()
+	if parent == null:
+		return false
+	var view := (parent as ScrollContainer).get_global_rect()
+	return not view.grow(1.0).encloses(line_edit.get_global_rect())
 
 
 func _on_input(args: Array) -> void:

@@ -18,6 +18,8 @@ signal toggled(open: bool)
 signal rename_requested
 
 const WIDTH := 460.0
+## Width kept for the scrollbar when the panel scrolls.
+const SCROLLBAR_ROOM := 14.0
 const ERROR_COLOR := Color(1.0, 0.55, 0.45)
 ## The players line names this many at most (the public game can have dozens).
 const MAX_NAMES := 12
@@ -41,6 +43,9 @@ var _hint: Label
 var _download: LinkButton
 var _name_label: Label
 var _rename_button: Button
+## On a touch screen the panel keeps clear of notches (see _fit_width).
+var _fit_touch := false
+var _scroll: ScrollContainer
 
 
 func _ready() -> void:
@@ -48,6 +53,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	visible = false
 	_build()
+	resized.connect(_fit_width)
 	Net.state_changed.connect(_refresh)
 	Net.player_joined.connect(func(_id: int) -> void: _refresh())
 	Net.player_left.connect(func(_id: int) -> void: _refresh())
@@ -63,6 +69,7 @@ func open() -> void:
 	visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_refresh()
+	_fit_width()
 	toggled.emit(true)
 
 
@@ -85,6 +92,7 @@ func toggle() -> void:
 ## and boxes tall enough to tap, a tighter fit for phones' short screens, and
 ## the room code typed into a browser text box (WebTextField) in the browser.
 func use_touch_layout() -> void:
+	_fit_touch = true
 	_close_button.visible = true
 	_hint.visible = false
 	_download.visible = false  # (no use on a phone or tablet)
@@ -99,6 +107,28 @@ func use_touch_layout() -> void:
 		var field := WebTextField.new()
 		field.line_edit = _code_edit
 		add_child(field)
+
+
+## Fits the panel to the safe part of a phone's screen: narrower (and its
+## wrapped text), since 460 px is wider than a phone held upright, and
+## scrolling, since it's taller than one held sideways (390 px).
+func _fit_width() -> void:
+	if _panel == null or not is_inside_tree():
+		return
+	var area := PanelFit.safe_rect(self, _fit_touch)
+	var width := PanelFit.width_in(self, area, WIDTH)
+	var margin := (_panel.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_left
+	var content := 0.0
+	for label: Label in [_status, _reconnecting, _players]:
+		label.custom_minimum_size.x = width - 2.0 * margin
+	_panel.custom_minimum_size.x = width
+	for pass_number in 2:  # (the scrollbar narrows the text, which may grow it)
+		content = _column.get_combined_minimum_size().y
+		var room := PanelFit.height_in(self, area) - 2.0 * margin
+		var scrolls := content > room
+		_scroll.custom_minimum_size.y = minf(content, room)
+		for label: Label in [_status, _reconnecting, _players]:
+			label.custom_minimum_size.x = width - 2.0 * margin - (SCROLLBAR_ROOM if scrolls else 0.0)
 
 
 ## True while typing in the menu, so its keys aren't game controls.
@@ -178,6 +208,7 @@ func _refresh() -> void:
 	if everyone.size() > MAX_NAMES:
 		names.append("and %d more" % (everyone.size() - MAX_NAMES))
 	_players.text = "Players: " + ", ".join(names)
+	_fit_width.call_deferred()
 
 
 func _build() -> void:
@@ -195,10 +226,15 @@ func _build() -> void:
 	panel.theme = _theme()
 	add_child(panel)
 
+	# Scrolls when the screen is shorter than it (a phone held sideways).
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(_scroll)
 	var column := VBoxContainer.new()
 	_column = column
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 12)
-	panel.add_child(column)
+	_scroll.add_child(column)
 
 	var title_row := HBoxContainer.new()
 	column.add_child(title_row)
