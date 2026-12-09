@@ -39,6 +39,8 @@ const SAVE_DELAY := 0.4
 ## browser leaving full screen).
 const REFRESH_INTERVAL := 0.25
 const PAGE_NAMES: Array[String] = ["Game", "Hero", "Sound", "Controls"]
+## The Hero tab (the HUD's Hero button opens the menu there).
+const HERO_PAGE := 1
 const LEVEL_NAMES: Array[String] = ["Low", "Medium", "High"]
 const TIME_NAMES: Array[String] = ["Dawn", "Day", "Dusk", "Night"]
 const VOLUME_NAMES := {"volume_master": "Master volume", "volume_effects": "Effects", "volume_ambience": "Ambience"}
@@ -145,10 +147,13 @@ func _ready() -> void:
 			_set_paused(false))  # co-op goes on
 
 
-## Opens the menu; `by_key` puts the keyboard's focus on it.
-func open(by_key := false) -> void:
+## Opens the menu; `by_key` puts the keyboard's focus on it, `page` (when not
+## -1) opens it on that tab (1: Hero).
+func open(by_key := false, page := -1) -> void:
 	if visible:
 		return
+	if page >= 0:
+		_show_page(page)
 	visible = true
 	_recapture = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

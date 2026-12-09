@@ -3,16 +3,28 @@ extends VBoxContainer
 ## Live, isolated 3D dressing room. Choices save through Settings (desktop
 ## ConfigFile and synchronous browser localStorage), shared with the real hero.
 const CHARACTER := preload("res://assets/characters/mannequin/mannequin.glb")
+## Swatches are this wide and tall (fingers need 44; a mouse is fine with less).
+const SWATCH_TOUCH := 44
+const SWATCH_MOUSE := 40
+## Dragging the preview turns the hero this many degrees per pixel.
+const DRAG_DEGREES := 0.6
+
 var profile := HeroAppearance.current()
 var outfit: HeroOutfit
 var _choices := {}
 var _colors := {}
+var _color_values := {}
 var _viewport: SubViewport
 var _character: Node3D
 var _animation: AnimationPlayer
 var _pending_color := false
 var _save_delay := 0.0
 var _touch := false
+## The outfit before Randomize or Reset, so Undo can bring it back.
+var _before := {}
+var _color_edited := false  # (a colour picker has had a change since it opened)
+var _undo_button: Button
+var _turn_slider: HSlider
 
 static func create(touch: bool) -> HeroCustomizationPage:
 	var page := HeroCustomizationPage.new()
@@ -40,15 +52,17 @@ func _ready() -> void:
 		editor.add_child(row)
 		var label := Label.new()
 		label.text = {"suit": "Suit", "cape": "Cape", "hair": "Hair", "boots": "Boots", "headgear": "Headgear"}[key]
-		label.custom_minimum_size.x = 74
+		label.custom_minimum_size.x = 90  # (room for "Headgear")
 		row.add_child(label)
 		var choice := OptionButton.new()
 		choice.name = key.capitalize() + "Choice"
+		choice.accessibility_name = label.text
 		choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		choice.custom_minimum_size.y = 42 if _touch else 32
 		for text: String in HeroAppearance.LABELS[key]:
 			choice.add_item(text)
 		choice.item_selected.connect(func(index: int) -> void:
+			_before = profile.duplicate()
 			profile[key] = HeroAppearance.OPTIONS[key][index]
 			_save())
 		row.add_child(choice)
@@ -60,6 +74,7 @@ func _ready() -> void:
 		palettes.add_item(palette[0])
 	palettes.item_selected.connect(func(index: int) -> void:
 		if index > 0:
+			_before = profile.duplicate()
 			for i in 3:
 				profile[HeroAppearance.COLORS[i]] = HeroAppearance.PALETTES[index - 1][i + 1]
 			_save()
@@ -74,41 +89,78 @@ func _ready() -> void:
 		swatches.add_child(column)
 		var label := Label.new()
 		label.text = {"primary": "Suit", "secondary": "Trim", "accent": "Accent", "skin": "Skin", "hair_color": "Hair"}[key]
-		label.add_theme_font_size_override("font_size", 12)
+		label.add_theme_font_size_override("font_size", 14)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(label)
 		var picker := ColorPickerButton.new()
 		picker.name = key.capitalize() + "Color"
-		picker.custom_minimum_size = Vector2(38, 38)
+		picker.custom_minimum_size = Vector2(SWATCH_TOUCH if _touch else SWATCH_MOUSE, SWATCH_TOUCH if _touch else SWATCH_MOUSE)
 		picker.edit_alpha = false
-		picker.tooltip_text = "Choose " + label.text.to_lower() + " color"
+		picker.accessibility_name = label.text + " color"
 		picker.color_changed.connect(func(color: Color) -> void:
+			# The outfit to bring back is the one before the first change; opening
+			# the picker and closing it again changes nothing, and keeps Undo.
+			if not _color_edited:
+				_color_edited = true
+				_before = profile.duplicate()
 			profile[key] = color.to_html(false)
 			_pending_color = true
 			_save_delay = 0.15)
+		picker.get_popup().about_to_popup.connect(func() -> void: _color_edited = false)
 		picker.popup_closed.connect(_flush_color)
 		column.add_child(picker)
 		_colors[key] = picker
+		# The colour as text too (a swatch is a colour and nothing else), and
+		# in the tooltip and the screen reader's name.
+		var value := Label.new()
+		value.name = key.capitalize() + "Value"
+		value.add_theme_font_size_override("font_size", 12)
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(value)
+		_color_values[key] = value
 	var actions := HBoxContainer.new()
 	editor.add_child(actions)
+	actions.add_theme_constant_override("separation", 7)
 	for caption: String in ["Randomize", "Reset"]:
 		var button := Button.new()
 		button.text = caption
+		button.custom_minimum_size.y = 44 if _touch else 32
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(func() -> void:
+			_before = profile.duplicate()
 			profile = HeroAppearance.randomized() if caption == "Randomize" else HeroAppearance.DEFAULT.duplicate()
 			_save())
 		actions.add_child(button)
+	# Both replace the whole outfit in one click, so there's a way back.
+	_undo_button = Button.new()
+	_undo_button.name = "UndoButton"
+	_undo_button.text = "Undo"
+	_undo_button.custom_minimum_size.y = 44 if _touch else 32
+	_undo_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_undo_button.disabled = true
+	_undo_button.tooltip_text = "Bring back the outfit from before the last change"
+	_undo_button.pressed.connect(undo)
+	actions.add_child(_undo_button)
 	var note := Label.new()
 	note.text = "Saved automatically on this device. Your outfit is shared in co-op.\nHelmet hides hair; all pieces follow your animations."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.add_theme_font_size_override("font_size", 12)
-	note.modulate = Color(0.74, 0.8, 0.87)
+	note.add_theme_font_size_override("font_size", 14)
+	note.modulate = Color(0.8, 0.86, 0.92)
 	add_child(note)
 	Settings.changed.connect(_on_setting_changed)
 	visibility_changed.connect(_sync_preview_visibility)
 	_sync_preview_visibility()
 	_refresh()
+
+## Brings back the outfit from before the last change (a choice, a palette, a
+## colour, Randomize or Reset).
+func undo() -> void:
+	if _before.is_empty():
+		return
+	profile = _before
+	_before = {}
+	_save()
+
 
 func _build_preview(parent: Control) -> void:
 	var column := VBoxContainer.new()
@@ -118,7 +170,12 @@ func _build_preview(parent: Control) -> void:
 	container.custom_minimum_size = Vector2(220, 290 if not _touch else 235)
 	container.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	container.stretch = true
-	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	container.mouse_filter = Control.MOUSE_FILTER_STOP  # (drag it to turn the hero)
+	container.mouse_default_cursor_shape = Control.CURSOR_HSIZE
+	container.tooltip_text = "Drag to turn your hero"
+	container.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			_turn_slider.value = wrapf(_turn_slider.value + event.relative.x * DRAG_DEGREES + 180.0, 0.0, 360.0) - 180.0)
 	column.add_child(container)
 	_viewport = SubViewport.new()
 	_viewport.name = "HeroPreview"
@@ -165,8 +222,14 @@ func _build_preview(parent: Control) -> void:
 	_animation = _character.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	_animation.play("Idle")
 	var controls := HBoxContainer.new()
+	controls.add_theme_constant_override("separation", 6)
 	column.add_child(controls)
+	var turn_label := Label.new()
+	turn_label.text = "Turn"
+	controls.add_child(turn_label)
 	var rotate := HSlider.new()
+	_turn_slider = rotate
+	rotate.accessibility_name = "Turn your hero"
 	rotate.name = "TurnSlider"
 	rotate.min_value = -180
 	rotate.max_value = 180
@@ -177,6 +240,7 @@ func _build_preview(parent: Control) -> void:
 	controls.add_child(rotate)
 	var pose := OptionButton.new()
 	pose.name = "PoseChoice"
+	pose.accessibility_name = "Preview animation"
 	pose.tooltip_text = "Preview an animation"
 	for caption: String in ["Idle", "Walk", "Sprint", "Jump"]:
 		pose.add_item(caption)
@@ -211,6 +275,7 @@ func _on_setting_changed(key: String) -> void:
 	if key == HeroAppearance.KEY:
 		var saved := HeroAppearance.current()
 		if saved != profile:
+			_before = {}  # (changed from elsewhere: not ours to undo)
 			profile = saved
 			_refresh()
 
@@ -218,6 +283,12 @@ func _refresh() -> void:
 	for key: String in _choices:
 		(_choices[key] as OptionButton).select(HeroAppearance.OPTIONS[key].find(profile[key]))
 	for key: String in _colors:
-		(_colors[key] as ColorPickerButton).color = HeroAppearance.color(profile, key)
+		var color := HeroAppearance.color(profile, key)
+		var picker := _colors[key] as ColorPickerButton
+		picker.color = color
+		picker.tooltip_text = "Choose %s color (now #%s)" % [(picker.accessibility_name as String).trim_suffix(" color").to_lower(), color.to_html(false).to_upper()]
+		(_color_values[key] as Label).text = "#" + color.to_html(false).to_upper()
+	if _undo_button:
+		_undo_button.disabled = _before.is_empty()
 	if outfit:
 		outfit.apply(profile)
