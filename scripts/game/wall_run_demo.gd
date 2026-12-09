@@ -102,7 +102,9 @@ func _traverse(wall: WallRunMode) -> void:
 			_show("Sprint into the facade", "approach")
 	elif _phase == "kick":
 		_show("Jump to kick away", "airborne")
-	_camera.yaw = WALL_YAW + lerpf(0.64, 1.12, smoothstep(0.0, 1.58, _on_wall))
+	# Look across the facade before the kick, with the spring arm out of the
+	# next section of the building when the hero clears the billboard.
+	_camera.yaw = WALL_YAW + lerpf(0.64, 0.15, smoothstep(0.35, 1.5, _on_wall))
 	if _phase == "airborne":
 		_camera.pitch = lerpf(_camera.pitch, -0.29, 0.035)
 
