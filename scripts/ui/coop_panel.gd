@@ -127,6 +127,8 @@ func _refresh() -> void:
 	if _status == null:
 		return
 	_name_label.text = "You're %s" % Net.player_name(Net.local_id())
+	_hint.text = "%s or %s closes this menu" % [InputBindings.binding_label(&"coop_menu"),
+		InputBindings.binding_label(&"coop_menu", InputBindings.Source.GAMEPAD)]
 	var state := Net.state
 	var offline := state == Net.State.OFFLINE
 	var public := Net.wants_public()  # (also looking for it, or waiting to try again)
@@ -298,7 +300,6 @@ func _build() -> void:
 
 
 	_hint = Label.new()
-	_hint.text = "M closes this menu"
 	_hint.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.5))
 	_hint.add_theme_font_size_override("font_size", 13)
 	column.add_child(_hint)
