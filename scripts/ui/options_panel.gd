@@ -43,25 +43,6 @@ const CONTROLS_PAGE := 3
 const LEVEL_NAMES: Array[String] = ["Low", "Medium", "High"]
 const TIME_NAMES: Array[String] = ["Dawn", "Day", "Dusk", "Night"]
 const VOLUME_NAMES := {"volume_master": "Master volume", "volume_effects": "Effects", "volume_ambience": "Ambience"}
-const KEYS: Array[Array] = [
-	["W A S D", "move"],
-	["Mouse", "look around (click the game first)"],
-	["Left mouse", "punch; in the air, a dive attack (hold W to call it off)"],
-	["Space", "jump; hold for a super jump"],
-	["Shift", "super speed"],
-	["F", "fly; Space and C go up and down"],
-	["E, right mouse", "web swing (hold)"],
-	["M", "co-op"],
-	["O", "options (this menu)"],
-	["N", "sound off and on"],
-	["T", "time of day"],
-	["H", "open this controls reference"],
-	["F1", "free camera (WASD, Space/C, Shift, wheel speed)"],
-]
-const DESKTOP_KEYS: Array[Array] = [
-	["Esc", "options too"],
-	["F11", "full screen"],
-]
 const TOUCH_HELP: Array[Array] = [
 	["Left side", "move: the stick follows your thumb"],
 	["Drag elsewhere", "look around"],
@@ -71,17 +52,6 @@ const TOUCH_HELP: Array[Array] = [
 	["FLY", "fly; DOWN goes down"],
 	["SPEED", "super speed, on and off"],
 	["CO-OP", "play with friends"],
-]
-
-const GAMEPAD_HELP: Array[Array] = [
-	["Left stick", "move"],
-	["Right stick", "look around"],
-	["X", "punch or dive in the air (push the left stick forward to cancel a dive)"],
-	["A", "jump (hold for a super jump)"],
-	["Left bumper, L3", "super speed"],
-	["Y", "fly (A goes up, B goes down)"],
-	["Right trigger", "web swing (hold)"],
-	["Start", "open Options"],
 ]
 
 ## Set by Game.
@@ -615,18 +585,11 @@ func _select_bindings(index: int) -> void:
 	_input_kind.select(index)
 	for child in _bindings.get_children():
 		child.free()
-	var lines := KEYS
-	match index:
-		ControlsGuide.DeviceKind.KEYBOARD:
-			if not Device.is_web():
-				lines = KEYS + DESKTOP_KEYS
-		ControlsGuide.DeviceKind.TOUCH:
-			lines = TOUCH_HELP
-		ControlsGuide.DeviceKind.GAMEPAD:
-			lines = GAMEPAD_HELP
-	for line in lines:
+	for line in _binding_rows(index):
 		var name := Label.new()
 		name.text = line[0]
+		name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		name.custom_minimum_size.x = 150.0
 		name.add_theme_color_override("font_color", KEY_COLOR)
 		name.add_theme_font_size_override("font_size", 14)
 		_bindings.add_child(name)
@@ -637,6 +600,47 @@ func _select_bindings(index: int) -> void:
 		what.add_theme_font_size_override("font_size", 14)
 		_bindings.add_child(what)
 	_fits_left = 2
+
+
+func _binding_rows(kind: ControlsGuide.DeviceKind) -> Array[Array]:
+	if kind == ControlsGuide.DeviceKind.TOUCH:
+		return TOUCH_HELP
+	var gamepad := kind == ControlsGuide.DeviceKind.GAMEPAD
+	var key := func(action: StringName, fallback: String, alternates := false) -> String:
+		return ControlsGuide.binding_label(action, kind, fallback, alternates)
+	var up: String = key.call(&"jump", "A" if gamepad else "Space")
+	var down: String = key.call(&"descend", "B" if gamepad else "C")
+	var forward: String = key.call(&"move_forward", "Left stick up" if gamepad else "W")
+	var look := ControlsGuide.look_label(kind)
+	var lines: Array[Array] = [
+		[ControlsGuide.movement_label(kind), "move"],
+		[look, "look around" if gamepad else "look around (click the game for mouse look)"],
+		[key.call(&"attack", "X" if gamepad else "Left mouse", true),
+			"punch or dive in the air (hold %s to cancel a dive)" % forward],
+		[key.call(&"jump", up, true), "jump (hold for a super jump)"],
+		[key.call(&"sprint", "Left bumper / L3" if gamepad else "Shift", true), "super speed"],
+		[key.call(&"fly_toggle", "Y" if gamepad else "F", true),
+			"fly (%s goes up, %s goes down)" % [up, down]],
+		[key.call(&"web", "Right trigger" if gamepad else "E / Right mouse", true), "web swing (hold)"],
+		[key.call(&"options_menu", "Start" if gamepad else "O"), "open Options"],
+	]
+	var go_to: String = key.call(&"go_to", "" if gamepad or not InputMap.has_action(&"go_to") else "G")
+	if not go_to.is_empty():
+		lines.append([go_to, "go to an address or place"])
+	var coop: String = key.call(&"coop_menu", "" if gamepad else "M")
+	if not coop.is_empty():
+		lines.append([coop, "co-op"])
+	if not gamepad:
+		lines.append_array([
+			[key.call(&"mute", "N"), "toggle sound"],
+			[key.call(&"time_of_day", "T"), "time of day"],
+			[key.call(&"controls_help", "H"), "open this controls reference"],
+			["Esc", "dismiss tips" if Device.is_web() else "dismiss tips or open Options"],
+			[key.call(&"debug_free_camera", "F1"), "free camera (WASD, Space/C, Shift, wheel speed)"],
+		])
+		if not Device.is_web():
+			lines.append([key.call(&"fullscreen", "F11"), "full screen"])
+	return lines
 
 
 func _page_box() -> VBoxContainer:

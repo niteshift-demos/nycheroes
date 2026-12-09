@@ -8,25 +8,33 @@ enum Step {MOVE, JUMP, FLY, PUNCH}
 
 const SEEN_KEY := "controls_guide_seen"
 const TITLES: Array[String] = ["Move and look", "Jump", "Fly", "Punch"]
-const PROMPTS: Array[Array] = [
-	["WASD to move. Click the game, then use the mouse to look.",
-		"Tap Space to jump. Hold Space for a super jump.",
-		"Press F to fly. Space goes up and C goes down.",
-		"Land or press F to stop flying. On the ground, left-click to punch."],
-	["Drag on the left to move. Drag on the right to look.",
-		"Tap JUMP. Hold it for a super jump.",
-		"Tap FLY. Use UP and DOWN to change height.",
-		"Land or tap FLY to stop flying. On the ground, tap PUNCH."],
-	["Left stick to move. Right stick to look.",
-		"Tap A to jump. Hold A for a super jump.",
-		"Press Y to fly. A goes up and B goes down.",
-		"Land or press Y to stop flying. On the ground, press X to punch."],
+const TOUCH_PROMPTS: Array[String] = [
+	"Drag on the left to move. Drag on the right to look.",
+	"Tap JUMP. Hold it for a super jump.",
+	"Tap FLY. Use UP and DOWN to change height.",
+	"Land or tap FLY to stop flying. On the ground, tap PUNCH.",
 ]
-const HELP_ROUTES: Array[String] = [
-	"H for controls or to skip",
-	"Gear menu, then Controls to skip",
-	"Start, then Controls to skip",
-]
+const MOVE_ACTIONS: Array[StringName] = [&"move_forward", &"move_left", &"move_back", &"move_right"]
+const LOOK_ACTIONS: Array[StringName] = [&"look_up", &"look_left", &"look_down", &"look_right"]
+const STICK_DIRECTIONS := ["up", "left", "down", "right"]
+const PAD_BUTTONS := {
+	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
+	JOY_BUTTON_BACK: "Back", JOY_BUTTON_GUIDE: "Guide", JOY_BUTTON_START: "Start",
+	JOY_BUTTON_LEFT_STICK: "L3", JOY_BUTTON_RIGHT_STICK: "R3",
+	JOY_BUTTON_LEFT_SHOULDER: "Left bumper", JOY_BUTTON_RIGHT_SHOULDER: "Right bumper",
+	JOY_BUTTON_DPAD_UP: "D-pad up", JOY_BUTTON_DPAD_DOWN: "D-pad down",
+	JOY_BUTTON_DPAD_LEFT: "D-pad left", JOY_BUTTON_DPAD_RIGHT: "D-pad right",
+}
+const PAD_AXES := {
+	JOY_AXIS_LEFT_X: ["Left stick left", "Left stick right"],
+	JOY_AXIS_LEFT_Y: ["Left stick up", "Left stick down"],
+	JOY_AXIS_RIGHT_X: ["Right stick left", "Right stick right"],
+	JOY_AXIS_RIGHT_Y: ["Right stick up", "Right stick down"],
+	JOY_AXIS_TRIGGER_LEFT: ["Left trigger", "Left trigger"],
+	JOY_AXIS_TRIGGER_RIGHT: ["Right trigger", "Right trigger"],
+}
+## Switch the hints only after a clear stick deflection or a button press.
+const GAMEPAD_INTENT := 0.6
 const CARD_WIDTH := 350.0
 const MARGIN := 12.0
 ## The touch action buttons reach this far in from the right edge.
@@ -69,7 +77,7 @@ func use_touch_controls(controls: TouchControls) -> void:
 
 func set_available(available: bool) -> void:
 	_available = available
-	_update_visibility()
+	_refresh()
 
 
 func is_running() -> bool:
@@ -112,11 +120,17 @@ func _physics_process(_delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventJoypadButton and event.pressed 			or event is InputEventJoypadMotion and absf(event.axis_value) > 0.35:
+	if visible and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		finish()
+		get_viewport().set_input_as_handled()
+		return
+	if ((event is InputEventJoypadButton and event.pressed)
+			or (event is InputEventJoypadMotion and absf(event.axis_value) > GAMEPAD_INTENT)):
 		_set_device(DeviceKind.GAMEPAD)
 	elif event is InputEventScreenTouch and event.pressed and touch_controls:
 		_set_device(DeviceKind.TOUCH)
-	elif event is InputEventKey and event.pressed and not event.echo 			or event is InputEventMouseButton and event.pressed and not touch_controls:
+	elif ((event is InputEventKey and event.pressed and not event.echo)
+			or (event is InputEventMouseButton and event.pressed and not touch_controls)):
 		_set_device(DeviceKind.KEYBOARD)
 
 
@@ -129,9 +143,115 @@ func _set_device(kind: DeviceKind) -> void:
 func _refresh() -> void:
 	if is_running():
 		_heading.text = "%d / %d   %s" % [_step + 1, TITLES.size(), TITLES[_step]]
-		_prompt.text = PROMPTS[device_kind][_step]
-		_help.text = HELP_ROUTES[device_kind]
+		_prompt.text = _step_prompt()
+		match device_kind:
+			DeviceKind.KEYBOARD:
+				_help.text = "%s for controls. Esc to skip." % binding_label(&"controls_help", device_kind, "H")
+			DeviceKind.TOUCH:
+				_help.text = "Gear menu, then Controls to skip"
+			DeviceKind.GAMEPAD:
+				_help.text = "%s, then Controls to skip" % binding_label(&"options_menu", device_kind, "Start")
 	_update_visibility()
+
+
+func _step_prompt() -> String:
+	if device_kind == DeviceKind.TOUCH:
+		return TOUCH_PROMPTS[_step]
+	var gamepad := device_kind == DeviceKind.GAMEPAD
+	match _step:
+		Step.MOVE:
+			var move := movement_label(device_kind)
+			var look := look_label(device_kind)
+			if gamepad or look != "Mouse":
+				return "%s to move. %s to look." % [move, look]
+			return "%s to move. Click the game, then use the mouse to look." % move
+		Step.JUMP:
+			var jump := binding_label(&"jump", device_kind, "A" if gamepad else "Space")
+			return "%s to jump. Hold for a super jump." % jump
+		Step.FLY:
+			var fly := binding_label(&"fly_toggle", device_kind, "Y" if gamepad else "F")
+			var up := binding_label(&"jump", device_kind, "A" if gamepad else "Space")
+			var down := binding_label(&"descend", device_kind, "B" if gamepad else "C")
+			return "%s to fly. %s goes up and %s goes down." % [fly, up, down]
+		Step.PUNCH:
+			var fly := binding_label(&"fly_toggle", device_kind, "Y" if gamepad else "F")
+			var punch := binding_label(&"attack", device_kind, "X" if gamepad else "Left mouse")
+			return "Land or use %s to stop flying. On the ground, use %s to punch." % [fly, punch]
+	return ""
+
+
+## Summarize a standard stick as one label and spell out individually bound directions.
+static func movement_label(kind: DeviceKind) -> String:
+	return _direction_label(MOVE_ACTIONS, kind, ["W", "A", "S", "D"], "Left stick")
+
+
+static func look_label(kind: DeviceKind) -> String:
+	if kind == DeviceKind.GAMEPAD:
+		return _direction_label(LOOK_ACTIONS, kind, [], "Right stick")
+	var keys := _direction_label(LOOK_ACTIONS, kind, [], "")
+	return "Mouse" if keys.is_empty() else "Mouse / " + keys
+
+
+static func _direction_label(actions: Array[StringName], kind: DeviceKind,
+		keys: Array[String], stick: String) -> String:
+	var labels := PackedStringArray()
+	for i in actions.size():
+		var fallback := ""
+		if kind == DeviceKind.GAMEPAD:
+			fallback = "%s %s" % [stick, STICK_DIRECTIONS[i]]
+		elif i < keys.size():
+			fallback = keys[i]
+		var label := binding_label(actions[i], kind, fallback)
+		if not label.is_empty():
+			labels.append(label)
+	if kind == DeviceKind.GAMEPAD and labels.size() == actions.size():
+		for standard: String in ["Left stick", "Right stick"]:
+			var directions := PackedStringArray()
+			for direction: String in STICK_DIRECTIONS:
+				directions.append("%s %s" % [standard, direction])
+			if labels == directions:
+				return standard
+	return " / ".join(labels) if kind == DeviceKind.GAMEPAD else " ".join(labels)
+
+
+## Read bindings when the card or a reference is shown so it follows InputMap remaps.
+static func binding_label(action: StringName, kind: DeviceKind, fallback: String, alternates := false) -> String:
+	if not InputMap.has_action(action):
+		return fallback
+	var labels := PackedStringArray()
+	for event in InputMap.action_get_events(action):
+		var label := _event_label(event, kind)
+		if label.is_empty() or label in labels:
+			continue
+		if not alternates:
+			return label
+		labels.append(label)
+	return fallback if labels.is_empty() else " / ".join(labels)
+
+
+static func _event_label(event: InputEvent, kind: DeviceKind) -> String:
+	if kind == DeviceKind.KEYBOARD:
+		if event is InputEventKey:
+			var keyboard := event as InputEventKey
+			var key := keyboard.get_keycode_with_modifiers()
+			if keyboard.keycode == KEY_NONE:
+				key = keyboard.get_physical_keycode_with_modifiers()
+			return OS.get_keycode_string(key)
+		if event is InputEventMouseButton:
+			match event.button_index:
+				MOUSE_BUTTON_LEFT:
+					return "Left mouse"
+				MOUSE_BUTTON_RIGHT:
+					return "Right mouse"
+				MOUSE_BUTTON_MIDDLE:
+					return "Middle mouse"
+			return event.as_text()
+	elif kind == DeviceKind.GAMEPAD:
+		if event is InputEventJoypadButton:
+			return PAD_BUTTONS.get(event.button_index, event.as_text())
+		if event is InputEventJoypadMotion and PAD_AXES.has(event.axis):
+			return PAD_AXES[event.axis][int(event.axis_value > 0.0)]
+	return ""
 
 
 func _update_visibility() -> void:

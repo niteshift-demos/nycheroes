@@ -2348,12 +2348,14 @@ deployed); in a computer's browser the co-op menu links to it.
   buses, so half way is -12 dB) and the sound switch (N). Controls: look
   speed (the mouse's and the gamepad stick's, or the fingers' on touch
   screens, 25-300%), swapping looking up and down, and a reference for
-  keyboard and mouse, touch, and gamepad. H opens this page directly. The
-  touch gear and gamepad Start open Options, where Controls is a tab.
+  keyboard and mouse, touch, and gamepad. Keyboard and gamepad labels read
+  the current InputMap bindings. The desktop HUD shows H, which opens the
+  reference directly. The touch gear and gamepad Start open Options.
   After the first landing, the game shows one tip at a time for moving,
   jumping, flying and punching. The tips advance as players perform each
   action and use labels for the input in use. Replay tips starts them
-  again and Skip tips dismisses them. Completion or dismissal is saved
+  again. Skip tips or Esc dismisses them. A browser may use the first Esc
+  to release the mouse pointer. Completion or dismissal is saved
   in Settings. An unfinished sequence starts from Move next time. Options
   works with the mouse, keys (Tab or arrows, Enter or Space), gamepads and fingers; on
   phones its buttons are 44 px tall, it keeps clear of notches, and its

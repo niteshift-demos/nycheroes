@@ -296,7 +296,40 @@ func _check_controls_guide() -> void:
 		"Replay tips begins with Move and gives the hero back its controls")
 	await _press(KEY_W)
 	_check(guide._step == ControlsGuide.Step.JUMP, "movement advances to Jump")
-	await _press(KEY_SPACE)
+	var jump_events := InputMap.action_get_events(&"jump")
+	InputMap.action_erase_events(&"jump")
+	var remapped_jump := InputEventKey.new()
+	remapped_jump.physical_keycode = KEY_K
+	InputMap.action_add_event(&"jump", remapped_jump)
+	var remapped_pad := InputEventJoypadButton.new()
+	remapped_pad.button_index = JOY_BUTTON_RIGHT_SHOULDER
+	InputMap.action_add_event(&"jump", remapped_pad)
+	var motion := InputEventJoypadMotion.new()
+	motion.axis = JOY_AXIS_RIGHT_X
+	motion.axis_value = 0.4
+	guide._input(motion)
+	_check(guide.device_kind == ControlsGuide.DeviceKind.KEYBOARD, "stick drift leaves keyboard hints selected")
+	motion.axis_value = 0.8
+	guide._input(motion)
+	_check(guide.device_kind == ControlsGuide.DeviceKind.GAMEPAD and guide._prompt.text.begins_with("Right bumper"),
+		"a deliberate stick movement selects the remapped gamepad hint")
+	await _press(KEY_H)
+	_check((_options._bindings.get_child(6) as Label).text == "K", "the reference shows the active jump binding")
+	if not InputMap.has_action(&"go_to"):
+		InputMap.add_action(&"go_to")
+		var go_to := InputEventKey.new()
+		go_to.physical_keycode = KEY_P
+		InputMap.action_add_event(&"go_to", go_to)
+		var rows := _options._binding_rows(ControlsGuide.DeviceKind.KEYBOARD)
+		_check(rows.has(["P", "go to an address or place"]), "the reference lists the Go to shortcut when it is available")
+		InputMap.erase_action(&"go_to")
+	await _press(KEY_O)
+	_check(guide._prompt.text.begins_with("K to jump"), "the lesson shows the active jump binding")
+	await _press(KEY_K)
+	InputMap.action_erase_events(&"jump")
+	for event in jump_events:
+		InputMap.action_add_event(&"jump", event)
+	guide.set_available(true)
 	_check(guide._step == ControlsGuide.Step.FLY, "jumping advances to Fly")
 	await _press(KEY_F)
 	_check(guide._step == ControlsGuide.Step.PUNCH, "flight advances to Punch")
@@ -319,6 +352,13 @@ func _check_controls_guide() -> void:
 	Settings.use_file(SETTINGS_FILE)
 	_check(not guide.visible and not guide.is_running() and Settings.get_value(ControlsGuide.SEEN_KEY, false) == true,
 		"skipping the tips returns to the game and saves dismissal")
+
+	Settings.set_value(ControlsGuide.SEEN_KEY, false)
+	guide.replay()
+	await _press(KEY_ESCAPE)
+	Settings.use_file(SETTINGS_FILE)
+	_check(not guide.is_running() and not _options.visible and Settings.get_value(ControlsGuide.SEEN_KEY, false) == true,
+		"Esc dismisses and saves the visible lesson without opening Options")
 
 
 ## A key press and release, as the keyboard sends them.

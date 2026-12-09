@@ -189,13 +189,16 @@ func _draw_marker(target: Vector3, label: String, color: Color, near_enough: flo
 	_text(point + Vector2(-34.0, 30.0) - direction * 10.0, "%s %d m" % [label, distance], 15, color)
 
 
-## A small button in the top right corner: "OPTIONS  O". It never takes the
+## The HUD button names the Options and Controls shortcuts. It never takes the
 ## keyboard's focus (Space would press it), and works as the mouse button
 ## goes down: the menu is open by the time the hero would read it as a punch.
 func _add_options_button() -> void:
 	_options_button = Button.new()
 	_options_button.name = "OptionsButton"
-	_options_button.text = "HERO / OPTIONS  ·  O"
+	var kind := ControlsGuide.DeviceKind.KEYBOARD
+	var options_key := ControlsGuide.binding_label(&"options_menu", kind, "O")
+	var help_key := ControlsGuide.binding_label(&"controls_help", kind, "H")
+	_options_button.text = "OPTIONS %s   ·   CONTROLS %s" % [options_key, help_key]
 	_options_button.focus_mode = Control.FOCUS_NONE
 	_options_button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	_options_button.mouse_filter = Control.MOUSE_FILTER_STOP
