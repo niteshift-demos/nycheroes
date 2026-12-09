@@ -21,6 +21,7 @@ func _ready() -> void:
 	process_physics_priority = -20  # before the hero each tick: scripted input is used at once
 	_world = load("res://scenes/world.tscn").instantiate()
 	add_child(_world)
+	_world.set_physics_process(false)  # (Game would unfreeze the hero as soon as tiles are there)
 	_world.get_node("PlayerInput").process_mode = Node.PROCESS_MODE_DISABLED
 	_world.get_node("Crowd").process_mode = Node.PROCESS_MODE_DISABLED
 	_world.get_node("Encounters").process_mode = Node.PROCESS_MODE_DISABLED
