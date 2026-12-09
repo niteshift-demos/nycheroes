@@ -48,7 +48,7 @@ fi
 [ "$build" = 1 ] && .niteshift/files/build-web
 [ -f "$WEB/index.wasm" ] || { echo "No web build in $WEB. Run .niteshift/files/build-web first." >&2; exit 1; }
 # Also covers builds made some other way; the fix is idempotent.
-node tools/web/fix_audio_loops.mjs "$WEB/index.js"
+node tools/web/patch_web_export.mjs "$WEB/index.js"
 
 # The files a tile set must have: its manifest, the canopy map and every tile.
 tile_files() {

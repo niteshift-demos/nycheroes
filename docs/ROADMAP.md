@@ -2447,7 +2447,8 @@ deployed); in a computer's browser the co-op menu links to it.
   8070, after `npm install` in `tools/signaling`). On Linux run
   `.niteshift/files/build-web`. The Web preset uses `tools/web/game.html`
   for the game download progress, browser requirements and JavaScript-off
-  fallback. The HTML exposes the game canvas to assistive technology and
+  fallback. Godot tries to start the renderer before the shell checks browser
+  WebGL 2 support. The HTML exposes the game canvas to assistive technology and
   reserves touch gestures on the canvas for game input. The public pages
   publish a shared image for home and co-op links, and the browser URL
   still carries the original `?join=CODE`. Both build scripts stage the
@@ -2506,7 +2507,8 @@ deployed); in a computer's browser the co-op menu links to it.
   `TURN_KEY_ID` / `TURN_KEY_API_TOKEN` (for `wrangler dev`, in
   `tools/cloudflare/.dev.vars`, gitignored); $0.05/GB after 1,000 GB free.
 - Web export test: after building the web export, run
-  `node --test tools/web/*.test.mjs` to check the audio loop patch.
+  `node --test tools/web/*.test.mjs` to check startup diagnostics and
+  the audio loop patch.
 - Tests (headless): `godot --headless --path . res://tests/hero_moves_test.tscn`,
   `res://tests/combat_test.tscn`, `res://tests/streaming_test.tscn`,
   `res://tests/coop_test.tscn`, `res://tests/coop_migration_test.tscn`,

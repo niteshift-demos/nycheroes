@@ -271,22 +271,37 @@ $GODOT_HEAD_INCLUDE
 	}
 
 	async function start() {
+		if (typeof Engine === 'undefined') {
+			showFailure('The game script couldn’t load. Check your connection and reload the page, or play the desktop version.', true);
+			return;
+		}
 		const config = $GODOT_CONFIG;
-		if (typeof Engine === 'undefined') throw new Error('Could not load the game script.');
-		const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
-		if (missing.some(feature => feature.startsWith('WebGL2'))) {
-			showFailure('This game needs WebGL 2. Try an up-to-date browser with graphics acceleration enabled, or play the desktop version.');
-			return;
-		}
-		if (missing.length) {
-			showFailure('Open NYC Heroes over HTTPS in an up-to-date browser, or play the desktop version.');
-			return;
-		}
-		// Keep Godot's streaming loader and canvas sizing. Observe the WASM
-		// request separately because Godot 4.7.2 init can leave its rejection pending.
 		const engine = new Engine({ ...config, canvas, focusCanvas: false });
-		const wasm = Engine.load(config.executable, config.fileSizes[config.executable + '.wasm']);
-		await Promise.all([wasm, engine.startGame({ onProgress: showProgress })]);
+
+		// Give Godot the first use of its canvas so it can choose the context
+		// attributes. Godot can finish starting with a dummy renderer.
+		const getContext = canvas.getContext;
+		let rendererStarted = false;
+		canvas.getContext = function (type, ...attributes) {
+			const context = getContext.call(this, type, ...attributes);
+			if (type === 'webgl2' && context) rendererStarted = true;
+			return context;
+		};
+		try {
+			await engine.startGame({ onProgress: showProgress });
+		} finally {
+			delete canvas.getContext;
+		}
+
+		if (!rendererStarted) {
+			// Only diagnose browser support after Godot has finished trying.
+			// Leave its canvas alone and use the browser's default attributes.
+			if (document.createElement('canvas').getContext('webgl2') !== null) {
+				throw new Error('Godot started without a WebGL 2 renderer.');
+			}
+			showFailure('This game needs WebGL 2. Try an up-to-date browser with graphics acceleration enabled, or play the desktop version.', true);
+			return;
+		}
 
 		canvas.hidden = false;
 		canvas.removeAttribute('aria-hidden');
@@ -295,9 +310,12 @@ $GODOT_HEAD_INCLUDE
 		canvas.focus({ preventScroll: true });
 	}
 
-	start().catch(error => {
+	return start().catch(error => {
 		console.error(error);
-		showFailure('The game files couldn’t load. Check your connection and reload the page, or play the desktop version.', true);
+		const message = error?.name === 'GameDownloadError'
+			? 'The game files couldn’t download. Check your connection and reload the page, or play the desktop version.'
+			: 'The game engine couldn’t start. Reload the page to retry, or play the desktop version.';
+		showFailure(message, true);
 	});
 })();
 </script>
