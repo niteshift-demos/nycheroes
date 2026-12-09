@@ -22,6 +22,7 @@ var _save_delay := 0.0
 var _touch := false
 ## The outfit before Randomize or Reset, so Undo can bring it back.
 var _before := {}
+var _color_edited := false  # (a colour picker has had a change since it opened)
 var _undo_button: Button
 var _turn_slider: HSlider
 
@@ -97,10 +98,15 @@ func _ready() -> void:
 		picker.edit_alpha = false
 		picker.accessibility_name = label.text + " color"
 		picker.color_changed.connect(func(color: Color) -> void:
+			# The outfit to bring back is the one before the first change; opening
+			# the picker and closing it again changes nothing, and keeps Undo.
+			if not _color_edited:
+				_color_edited = true
+				_before = profile.duplicate()
 			profile[key] = color.to_html(false)
 			_pending_color = true
 			_save_delay = 0.15)
-		picker.get_popup().about_to_popup.connect(func() -> void: _before = profile.duplicate())
+		picker.get_popup().about_to_popup.connect(func() -> void: _color_edited = false)
 		picker.popup_closed.connect(_flush_color)
 		column.add_child(picker)
 		_colors[key] = picker

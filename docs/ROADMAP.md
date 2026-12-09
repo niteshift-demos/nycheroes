@@ -2330,7 +2330,11 @@ deployed); in a computer's browser the co-op menu links to it.
   rising tone). Both are local to the player (nothing for `PlayerSync`:
   other players already see the stagger and the crouch). "KNOCKED OUT" and
   the markers' labels are centred on their measured width, not by hand-set
-  offsets, and kept inside the screen.
+  offsets, and kept inside the screen. Text no longer lands on text: the
+  co-op status sits under the buttons and under the stats text when that's
+  showing (left of the touch buttons on a phone), the notices under it, and
+  marker labels (the thugs' first, then the players') move up or down a line
+  to a free spot (`_clear_spot`); player labels are lightened to read on sky.
 - **Hero entry point:** the HUD's top right has two buttons, "HERO" (opens
   the options menu on its Hero tab: `OptionsPanel.open(false, HERO_PAGE)`)
   and "OPTIONS · O". Touch screens still have the gear, then the Hero tab.
@@ -2345,9 +2349,17 @@ deployed); in a computer's browser the co-op menu links to it.
   has a visible label; Close shows on computers too, and the hint reads
   "M or Esc closes this menu" at 75% instead of 50% (also the reconnecting
   line); focus goes to the first button on open (not on touch screens); the
-  focus ring is 2 px and white; the content scrolls on a short screen.
+  focus ring is 2 px and white; the content scrolls on a short screen with
+  the title and Close staying put. In the browser "Copied" waits for the
+  browser's clipboard to say yes (else the link is picked out to copy by
+  hand: "Copy it by hand"). On touch screens the room code's browser text box
+  (`WebTextField`, now with `clip` and `accessible_name`) is clipped to the
+  scrolling area and hidden when scrolled out of it, is out of the tab order
+  while hidden, is named "Room code" for screen readers, and typing in it
+  tells the LineEdit's `text_changed` (so the code note clears).
 - **Hero page** (`scripts/ui/hero_customization_page.gd`): Undo (the outfit
-  before the last choice, palette, colour, Randomize or Reset); swatches are
+  before the last choice, palette, colour, Randomize or Reset; opening a
+  swatch and closing it unchanged keeps it); swatches are
   44 px on touch (40 on computers) with their colour written under them and
   in the tooltip; text is 14 px and the label column fits "Headgear"; the
   slider is labelled "Turn" and dragging the preview turns the hero; screen
@@ -2356,10 +2368,11 @@ deployed); in a computer's browser the co-op menu links to it.
 - **Not done:** a rewrite of the solo status paragraph, HUD scale (the
   Accessibility settings work), a still preview, hiding HUD text under
   menus, a gamepad button for co-op, and a safe-area fit for the co-op menu.
-- **Tested:** `tests/hud_panels_test.tscn` (22 checks, no city needed):
+- **Tested:** `tests/hud_panels_test.tscn` (29 checks, no city needed):
   the co-op menu's release-only close, the wheel, focus, Close, "Copied"
-  reverting, the code note, the scrolling fit, and the hero page's Undo and
-  swatches. Looked at in the real game (native, no tiles) at 1280x720 and
+  reverting, the code note, the scrolling fit, the HUD's label placement, and the hero page's Undo
+  and swatches. The browser text box's clipping and the clipboard were looked
+  at in a headless Chrome at 844x390 (a scratch scene with the menu alone). Looked at in the real game (native, no tiles) at 1280x720 and
   844x390 with `--touch=1`.
 
 ## Options menu (done; added 2026-10-16 at the user's request)

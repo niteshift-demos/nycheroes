@@ -60,6 +60,10 @@ var _font: Font
 var _notices: Array = []  # [text, msec when it goes]
 var _options_button: Button
 var _hero_button: Button
+var _debug_label: Control
+## Where text has been drawn this frame (screen rectangles): later labels move
+## out of the way of earlier ones, in the order they're drawn.
+var _taken: Array[Rect2] = []
 var _hurt_glow := 0.0  # seconds left of the red edge glow
 var _last_damage := 0
 
@@ -114,6 +118,13 @@ func _draw() -> void:
 	if touch_controls:
 		var insets := touch_controls.safe_insets
 		bar = Rect2(insets.x + 20.0, insets.y + 32.0, 180.0, 14.0)
+	_taken.clear()
+	_taken.append(Rect2(bar.position.x - 3.0, bar.position.y - 28.0, bar.size.x + 24.0 + 150.0, bar.size.y + 34.0))
+	if touch_controls:
+		var column := touch_controls.safe_insets.z + TOUCH_BUTTONS_WIDTH
+		_taken.append(Rect2(size.x - column, 0.0, column, size.y))
+	if _options_button and _options_button.visible:
+		_taken.append(_options_button.get_rect().merge(_hero_button.get_rect()).grow(4.0))
 	_draw_hurt_glow()
 	draw_rect(bar.grow(3.0), Color(0.0, 0.0, 0.0, 0.65))
 	var health := hero.health / Hero.MAX_HEALTH
@@ -138,6 +149,7 @@ func _draw() -> void:
 		var at := Vector2(size.x - width - 16.0, size.y - 12.0)
 		if touch_controls:  # bottom middle, between the thumbs
 			at = Vector2((size.x - width) * 0.5, size.y - touch_controls.safe_insets.w - 8.0)
+		_taken.append(Rect2(at.x, at.y - 14.0, width, 18.0))
 		_text(at, AERIAL_CREDIT, 12, Color(1.0, 1.0, 1.0, 0.9))
 	var thug := encounters.nearest_thug(hero.world_position())
 	if thug:
@@ -208,20 +220,60 @@ func _draw_coop_status() -> void:
 			line = "Co-op: room %s  ·  %s" % [Net.room_code, people]
 	if Net.is_reconnecting():  # (the game goes on meanwhile)
 		line += "  ·  reconnecting..."
+	# Under the buttons (and whatever stats text is showing: it runs the width
+	# of the screen), then the notices under that, so none sit on another.
+	var below := 0.0
+	var stats_showing := false
+	if _options_button and _options_button.visible:
+		below = _options_button.get_rect().end.y + 22.0
+	if touch_controls:
+		below = touch_controls.safe_insets.y + 78.0
+	if _debug_label == null:
+		_debug_label = get_parent().get_node_or_null("DebugLabel") as Control
+	if _debug_label and _debug_label.is_visible_in_tree():
+		below = maxf(below, _debug_label.get_rect().end.y + 22.0)
+		stats_showing = true
+	var y := maxf(size.y * 0.2, 130.0)
 	if line:
 		var width := _font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 16).x
-		var at := Vector2(size.x - width - 24.0, 30.0)
-		if _options_button and _options_button.visible:  # (below them, so they never cover it)
-			at.y = _options_button.get_rect().end.y + 22.0
-		if touch_controls:  # under the co-op button
-			at = Vector2(size.x - touch_controls.safe_insets.z - width - 16.0, touch_controls.safe_insets.y + 78.0)
+		var right := size.x - 24.0
+		if touch_controls:  # (under the co-op button, or, pushed down by stats, left of the column of buttons)
+			right = size.x - touch_controls.safe_insets.z - (TOUCH_BUTTONS_WIDTH + 8.0 if stats_showing else 16.0)
+		var at := Vector2(right - width, maxf(below, 30.0))
+		_taken.append(Rect2(at.x, at.y - 16.0, width, 22.0))
 		_text(at, line, 16)
-	# Notices: centered, under the debug text in the top left.
-	var y := maxf(size.y * 0.2, 130.0)
+		y = maxf(y, at.y + 34.0)
+	# Notices: centered, under the status and the debug text.
 	for text in current_notices():
 		var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 22).x
+		_taken.append(Rect2((size.x - width) * 0.5, y - 22.0, width, 30.0))
 		_text(Vector2((size.x - width) * 0.5, y), text, 22, NOTICE_COLOR)
 		y += 30.0
+
+
+## Draws a label centred at `x` with its text's baseline at `y`, moved up or
+## down by whole lines to the nearest spot that's on screen and clear of the
+## text already drawn (the first label drawn keeps its place: the thugs'
+## marker is drawn before the players').
+func _label_clear(x: float, y: float, text: String, font_size: int, color: Color) -> void:
+	var spot := _clear_spot(x, y, text, font_size)
+	_text(Vector2(spot.position.x, spot.position.y + font_size), text, font_size, color)
+
+
+## Where `_label_clear` puts the label (and keeps it taken).
+func _clear_spot(x: float, y: float, text: String, font_size: int) -> Rect2:
+	var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x
+	var step := float(font_size) + 4.0
+	var rect := Rect2(clampf(x - width * 0.5, 4.0, maxf(size.x - width - 4.0, 4.0)), y - font_size, width, font_size + 4.0)
+	var screen := Rect2(Vector2.ZERO, size).grow(-2.0)
+	var chosen := rect
+	for shift in [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0]:
+		var candidate := Rect2(rect.position + Vector2(0.0, shift * step), rect.size)
+		if screen.encloses(candidate) and not _taken.any(func(taken: Rect2) -> bool: return taken.intersects(candidate)):
+			chosen = candidate
+			break
+	_taken.append(chosen)
+	return chosen
 
 
 ## A marker pointing at a scene position, labeled with the distance to it.
@@ -260,9 +312,8 @@ func _draw_marker(target: Vector3, label: String, color: Color, near_enough: flo
 	var tip := point + direction * 14.0
 	draw_colored_polygon(PackedVector2Array([tip, point - direction * 6.0 + side * 10.0, point - direction * 6.0 - side * 10.0]), color)
 	var text := "%s %d m" % [label, distance]
-	var width := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 16).x
-	var label_x := clampf(point.x - direction.x * 10.0, width * 0.5 + 6.0, size.x - width * 0.5 - 6.0)
-	_centered_text(label_x, point.y + 30.0 - direction.y * 10.0, text, 16, color)
+	# (Player colours can be dark: the text is lightened so it reads on sky or sea.)
+	_label_clear(point.x - direction.x * 10.0, point.y + 30.0 - direction.y * 10.0, text, 16, color.lerp(Color.WHITE, 0.4))
 
 
 ## Two small buttons in the top right corner: "HERO" and "OPTIONS  O". They

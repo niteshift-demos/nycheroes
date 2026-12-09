@@ -6,7 +6,10 @@ extends Node
 ##   showing has the keyboard's focus; there's a Close button on a computer;
 ##   "Copied" goes back to "Copy link"; an empty or half-typed room code isn't
 ##   sent and the note beside the box says so, then clears as you type.
-## - Hero page: Randomize and Reset can be undone; swatches show their colour
+## - HUD: two labels wanting the same spot, or one wanting a place the stats or
+##   the status holds, end up apart and on screen.
+## - Hero page: Randomize and Reset can be undone, even after a colour picker
+##   is opened and dismissed without a change; swatches show their colour
 ##   as text and are big enough for fingers on touch screens.
 ## Run: godot --headless --path . res://tests/hud_panels_test.tscn
 
@@ -19,6 +22,7 @@ func _ready() -> void:
 	Settings.use_file(SETTINGS_FILE)
 	await _coop()
 	await _hero_page()
+	await _hud_labels()
 	print("hud_panels_test: %s" % ("PASS" if _failed == 0 else "%d FAILED" % _failed))
 	get_tree().quit(1 if _failed else 0)
 
@@ -111,7 +115,46 @@ func _hero_page() -> void:
 	page.undo()
 	_check(page.profile == original, "Undo brings the old outfit back")
 	_check((page._undo_button as Button).disabled, "once")
+	# A colour picker opened and dismissed with no change keeps Undo's outfit.
 	var swatch := page._colors["primary"] as ColorPickerButton
+	randomize.pressed.emit()
+	var randomized: Dictionary = page.profile.duplicate()
+	var before_randomize: Dictionary = page._before.duplicate()
+	swatch.get_popup().about_to_popup.emit()
+	swatch.popup_closed.emit()
+	_check(page._before == before_randomize and not (page._undo_button as Button).disabled,
+		"opening a swatch and closing it unchanged keeps Undo")
+	# ...and a real colour change takes the outfit just before it.
+	swatch.get_popup().about_to_popup.emit()
+	swatch.color_changed.emit(Color("123456"))
+	swatch.color_changed.emit(Color("654321"))
+	_check(page._before == randomized, "a colour change's Undo is the outfit before its first change")
+	page.undo()
+	_check(page.profile == randomized, "and Undo brings that back")
 	_check(swatch.custom_minimum_size.x >= 44.0 and swatch.custom_minimum_size.y >= 44.0, "swatches are 44 px on touch screens")
 	_check((page._color_values["primary"] as Label).text.begins_with("#"), "a swatch's colour is also written out")
 	page.queue_free()
+
+
+func _hud_labels() -> void:
+	var screen := Control.new()
+	screen.size = Vector2(844, 390)
+	add_child(screen)
+	var hud := GameHud.new()
+	hud.visible = false  # (no hero here to draw health for; the labels are what is checked)
+	screen.add_child(hud)
+	hud.set_deferred("size", screen.size)
+	await get_tree().process_frame
+	hud._taken.clear()
+	hud._taken.append(Rect2(100, 100, 300, 40))  # (say, the status line)
+	hud._clear_spot(150.0, 130.0, "SOMEONE 12 m", 16)  # (wants that spot)
+	hud._clear_spot(150.0, 130.0, "THUGS 40 m", 16)  # (and so does this)
+	var first: Rect2 = hud._taken[1]
+	var second: Rect2 = hud._taken[2]
+	_check(not first.intersects(hud._taken[0]) and not second.intersects(hud._taken[0]), "a label moves off text already there")
+	_check(not first.intersects(second), "two labels wanting one spot end up apart")
+	_check(Rect2(Vector2.ZERO, hud.size).encloses(second), "and stay on screen")
+	hud._taken.clear()
+	hud._clear_spot(2.0, 14.0, "THUGS 40 m", 16)  # (the corner)
+	_check(Rect2(Vector2.ZERO, hud.size).encloses(hud._taken[0]), "a label wanting the screen's corner is brought in")
+	screen.queue_free()

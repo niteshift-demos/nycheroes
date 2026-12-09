@@ -42,8 +42,11 @@ var _code_edit: LineEdit
 var _code_note: Label
 var _join_box: VBoxContainer
 var _scroll: ScrollContainer
+var _outer: VBoxContainer
+var _title_row: HBoxContainer
 var _copy_button: Button
 var _copy_timer: SceneTreeTimer
+var _copy_callbacks: Array = []  # (JavaScriptBridge callbacks, kept alive until they fire)
 var _invite: VBoxContainer
 var _room: Label
 var _room_code: Label
@@ -124,6 +127,8 @@ func use_touch_layout() -> void:
 	if OS.has_feature("web"):
 		var field := WebTextField.new()
 		field.line_edit = _code_edit
+		field.clip = _scroll  # (it scrolls with the rest, and mustn't poke out of the panel)
+		field.accessible_name = "Room code"
 		add_child(field)
 
 
@@ -223,15 +228,40 @@ func _focus_first() -> void:
 func _fit() -> void:
 	if _scroll == null or not is_inside_tree():
 		return
-	var margins := _panel.get_theme_stylebox("panel").get_minimum_size().y
+	var fixed := _panel.get_theme_stylebox("panel").get_minimum_size().y + _title_row.get_combined_minimum_size().y \
+		+ _outer.get_theme_constant("separation")
 	_scroll.custom_minimum_size.y = clampf(_column.get_combined_minimum_size().y,
-		0.0, maxf(size.y - SCREEN_MARGIN * 2.0 - margins, 120.0))
+		0.0, maxf(size.y - SCREEN_MARGIN * 2.0 - fixed, 100.0))
 
 
+## Copies the invite link. In the browser, "Copied" waits for the browser to
+## say it did (it refuses without a permission or a secure page); otherwise the
+## link is picked out in its box, to copy by hand.
 func _copy_link() -> void:
-	DisplayServer.clipboard_set(Net.invite_link())
-	_copy_button.text = "Copied"
-	_copy_timer = get_tree().create_timer(COPIED_TIME)
+	var link := Net.invite_link()
+	if OS.has_feature("web") and bool(JavaScriptBridge.eval("!!(navigator.clipboard && navigator.clipboard.writeText)", true)):
+		_copy_button.text = "Copying..."
+		var navigator: Variant = JavaScriptBridge.get_interface("navigator")
+		_copy_callbacks = [
+			JavaScriptBridge.create_callback(func(_args: Array) -> void: _copied(true)),
+			JavaScriptBridge.create_callback(func(_args: Array) -> void: _copied(false))]
+		var promise: Variant = navigator.clipboard.writeText(link)
+		promise.then(_copy_callbacks[0]).catch(_copy_callbacks[1])
+	else:
+		DisplayServer.clipboard_set(link)
+		_copied(true)
+
+
+func _copied(worked: bool) -> void:
+	if not visible:
+		return
+	if worked:
+		_copy_button.text = "Copied"
+	else:
+		_copy_button.text = "Copy it by hand"
+		_link_edit.grab_focus()
+		_link_edit.select_all()
+	_copy_timer = get_tree().create_timer(COPIED_TIME if worked else COPIED_TIME * 2.0)
 	var timer := _copy_timer
 	timer.timeout.connect(func() -> void:
 		if timer == _copy_timer:
@@ -273,17 +303,22 @@ func _build() -> void:
 	panel.theme = _theme()
 	add_child(panel)
 
+	# The title and Close stay put while the rest scrolls.
+	_outer = VBoxContainer.new()
+	_outer.add_theme_constant_override("separation", 12)
+	panel.add_child(_outer)
+	var title_row := HBoxContainer.new()
+	_title_row = title_row
+	_outer.add_child(title_row)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	panel.add_child(_scroll)
+	_outer.add_child(_scroll)
 	var column := VBoxContainer.new()
 	_column = column
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 12)
 	_scroll.add_child(column)
 
-	var title_row := HBoxContainer.new()
-	column.add_child(title_row)
 	var title := Label.new()
 	title.text = "CO-OP"
 	title.add_theme_font_size_override("font_size", 26)
@@ -368,7 +403,7 @@ func _build() -> void:
 	_join_row.add_theme_constant_override("separation", 8)
 	_join_box.add_child(_join_row)
 	_code_edit = LineEdit.new()
-	_code_edit.placeholder_text = "e.g. K7M2"
+	_code_edit.placeholder_text = "K7M2"
 	_code_edit.max_length = 8
 	_code_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_code_edit.accessibility_name = "Room code"
