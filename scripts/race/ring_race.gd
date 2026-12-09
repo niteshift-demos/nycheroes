@@ -510,7 +510,7 @@ func _build_visuals() -> void:
 	_materials[&"disc_finish"] = _material(COLOR_FINISH, 0.2, true)
 	_materials[&"beam_next"] = _material(COLOR_NEXT, 0.32, true, true)
 	_materials[&"beam_finish"] = _material(COLOR_FINISH, 0.36, true, true)
-	_materials[&"beam_start"] = _material(COLOR_START, 0.3, true, true)
+	_materials[&"beam_start"] = _material(COLOR_START, 0.1, true, true)
 	var disc := CylinderMesh.new()
 	disc.top_radius = RaceCourse.RING_RADIUS
 	disc.bottom_radius = RaceCourse.RING_RADIUS

@@ -5,8 +5,8 @@ extends Node
 ## first). It waits for the city around the hero to load, puts the hero in the
 ## air a little before the start beacon, flies into it and through every ring
 ## with the boost on (steering around buildings in the way), and keeps the
-## camera behind. It prints "[race_demo] start" and "[race_demo] finished
-## TIME", and with ?race_demo_quit quits a few seconds after the finish.
+## camera behind. It prints "[race_demo] start frame N" and "[race_demo] finished
+## TIME frame N" (frames drawn, to trim a recording's loading screen), and with ?race_demo_quit quits a few seconds after the finish.
 ## It drives the hero's input like the player does (before the hero's physics
 ## each tick), so the race itself runs exactly as for a player.
 
@@ -63,7 +63,7 @@ func _physics_process(delta: float) -> void:
 			hero.frozen = false
 			_yaw = atan2(-back.x, -back.z)
 			_phase = 2
-			print("[race_demo] start")
+			print("[race_demo] start frame %d" % Engine.get_frames_drawn())
 			return
 		2:
 			_fly(hero, course, delta)
@@ -86,7 +86,7 @@ func _fly(hero: Hero, course: RaceCourse, delta: float) -> void:
 		input.aim = hero.forward()
 		_hold += delta
 		if _hold == delta:
-			print("[race_demo] finished %s" % RingRace.format_time(float(race.result.time)))
+			print("[race_demo] finished %s frame %d" % [RingRace.format_time(float(race.result.time)), Engine.get_frames_drawn()])
 		if _hold > HOLD and LaunchOptions.has("race_demo_quit"):
 			get_tree().quit()
 		return

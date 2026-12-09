@@ -2432,7 +2432,8 @@ through, from a glowing start beacon, against a clock and your own best.
   changes nothing (it's all world positions). Rings come in order. A ring
   with a building inside it is lifted 20 m at a time once its streets have
   loaded (sphere of 12 m, up to 16 lifts), so none is ever walled in.
-- **HUD** (`scripts/race/race_hud.gd`, under the menus, drawing only):
+- **HUD** (`scripts/race/race_hud.gd`, under the menus, drawing only;
+  the race's block sits under the debug text when that shows):
   the timer, "RING 3 / 5", the last split against your best (green ahead,
   red behind), your best, an arrow that points to the next ring like a
   compass (up is where the camera looks) with its distance and height, and
@@ -2462,7 +2463,7 @@ through, from a glowing start beacon, against a clock and your own best.
   with Godot's Movie Maker, e.g. `xvfb-run godot --path . --write-movie
   out.avi --fixed-fps 30 -- --race_demo=midtown --race_demo_quit
   --tiles_url=https://nycheroes.party/tiles`.
-- **Tested:** `tests/ring_race_test.tscn` (74 checks: the courses' data,
+- **Tested:** `tests/ring_race_test.tscn` (75 checks: the courses' data,
   formats, bad saved bests, starting, a missed ring, a skipped ring, each
   way a race ends, an origin shift mid-race, a real flight through
   Midtown's rings, personal bests) and `tests/coop_ring_race_test.tscn`

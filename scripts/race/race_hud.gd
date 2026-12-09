@@ -19,12 +19,16 @@ const DIM := Color(1.0, 1.0, 1.0, 0.7)
 @export var race: RingRace
 
 var _font: Font
+## The game's debug text (top left, on by default on computers) is wide: the
+## race's HUD goes under it.
+var _debug_label: Control
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_font = ThemeDB.fallback_font
+	_debug_label = get_parent().get_node_or_null("DebugLabel") as Control
 
 
 func _process(_delta: float) -> void:
@@ -45,13 +49,21 @@ func _draw() -> void:
 	_draw_notices()
 
 
+## Where the race's block starts: the top of the screen, or under the debug text.
+func _top() -> float:
+	if _debug_label and _debug_label.visible and _debug_label.get_rect().end.y > 0.0:
+		return _debug_label.get_rect().end.y + 8.0
+	return 12.0
+
+
 func _draw_race() -> void:
 	var course := race.course
 	var middle := size.x * 0.5
-	_centered(race.elapsed_text(), Vector2(middle, 66.0), 46)
+	var top := _top()
+	_centered(race.elapsed_text(), Vector2(middle, top + 46.0), 46)
 	_centered("RING %d / %d  ·  %s" % [mini(race.next_ring + 1, course.rings.size()), course.rings.size(), course.title.to_upper()],
-		Vector2(middle, 92.0), 16, DIM)
-	var line_y := 116.0
+		Vector2(middle, top + 72.0), 16, DIM)
+	var line_y := top + 96.0
 	if race.splits.size() > 0:
 		var last := race.splits.size() - 1
 		var text := "RING %d  %s" % [last + 1, RingRace.format_time(race.splits[last])]
@@ -63,7 +75,7 @@ func _draw_race() -> void:
 		line_y += 22.0
 	if not race.best.is_empty():
 		_centered("BEST  %s" % RingRace.format_time(race.best.time), Vector2(middle, line_y), 15, DIM)
-	_draw_next_ring(Vector2(middle, 196.0))
+	_draw_next_ring(Vector2(middle, line_y + 52.0))
 
 
 ## The arrow to the next ring (a compass: up is straight ahead of the camera)
@@ -117,7 +129,7 @@ func _draw_result() -> void:
 	if result.is_empty():
 		return
 	var middle := size.x * 0.5
-	var top := 48.0
+	var top := _top() + 12.0
 	var splits: PackedFloat64Array = result.splits
 	var height := 150.0 + (22.0 if int(result.medal) > 0 else 0.0)
 	draw_rect(Rect2(middle - 170.0, top - 12.0, 340.0, height), Color(0.0, 0.0, 0.0, 0.5))
@@ -169,6 +181,8 @@ func _draw_racers() -> void:
 
 func _draw_notices() -> void:
 	var y := maxf(size.y * 0.2, 130.0) + 130.0
+	if race.state != RingRace.State.IDLE:
+		y = size.y * 0.78  # (the race's block fills the top)
 	for notice: Array in race.current_notices():
 		_centered(notice[0], Vector2(size.x * 0.5, y), 20, notice[1])
 		y += 26.0

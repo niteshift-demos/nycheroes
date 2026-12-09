@@ -35,6 +35,8 @@ func _run() -> void:
 	_hero.frozen = false  # (no city here to wait for)
 	_hero.set_mode(&"Flight")
 	_race.ring_passed.connect(func(_ring: int, _time: float) -> void: _passed_rings += 1)
+	var race_hud := _world.get_node("HUD/RaceHud") as RaceHud
+	_check("the race HUD covers the screen", race_hud.size == get_viewport().get_visible_rect().size and race_hud.race == _race)
 	_test_data()
 	_test_formats()
 	await _test_bad_saved_bests()
