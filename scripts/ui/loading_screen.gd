@@ -60,7 +60,8 @@ func use_touch_layout() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
-	_spinner.rotation += delta * 4.0
+	if not Accessibility.reduced_motion():
+		_spinner.rotation += delta * 4.0
 	if _fading:
 		modulate.a = maxf(modulate.a - delta / FADE_TIME, 0.0)
 		if modulate.a <= 0.0:

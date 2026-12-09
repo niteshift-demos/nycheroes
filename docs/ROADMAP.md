@@ -2349,11 +2349,42 @@ deployed); in a computer's browser the co-op menu links to it.
   buses, so half way is -12 dB) and the sound switch (N). Controls: look
   speed (the mouse's and the gamepad stick's, or the fingers' on touch
   screens, 25-300%), swapping looking up and down, and what each key (or
-  touch button) does. It looks like the co-op menu and works with the
+  touch button) does. Accessibility: see its own bullet below. It looks like the co-op menu and works with the
   mouse, keys (Tab or arrows, Enter or Space), gamepads and fingers; on
   phones its buttons are 44 px tall, it keeps clear of notches, and its
   page scrolls when the screen is too short. The panel keeps the height of
   its tallest page, so the tabs stay put.
+- **Accessibility page** (added after the UX council's review; the fifth
+  tab; `scripts/util/accessibility.gd` reads its settings, `scripts/ui/ui_theme.gd`
+  has the shared focus ring and colors): "Interface size" (100, 125, 150 and
+  200%, `ui_scale`) sets the window's content scale, so the HUD, menus, name
+  prompt, loading screen and touch buttons all follow; on touch screens it
+  multiplies the usual one unit per CSS pixel, and a size is never used that
+  would leave less than 300 UI units of screen height (a phone held sideways
+  gets 100 and 125%: the bigger buttons are greyed out and a note says why;
+  re-checked whenever the window changes size). "Reduce motion"
+  (`reduced_motion`) stops the loading spinner and, as a shortcut, sets the
+  next two; "Camera shake" (Off, Low 40%, Full; `camera_shake`) scales the
+  landing and blow shake in `ThirdPersonCamera`; "Widen the view at speed"
+  (`speed_fov`) keeps the field of view at 70 degrees instead of easing out to
+  90 at speed; "Blood" (`blood`) leaves out the sprays and pools
+  (`CombatEffects`). Until the player chooses, reduced motion, shake and the
+  wide view follow the browser's `prefers-reduced-motion`. These are local
+  comfort settings: they don't need to travel through `PlayerSync`, since
+  other players see no difference except in blood, which each player's own
+  game draws. Key and gamepad remapping and touch layout options are for
+  their own tasks: the Controls page (or a new section on this one, each
+  section being a heading and its rows in `_accessibility_page()`).
+  **Focus ring and contrast:** every control of the options and co-op menus
+  (and of the name prompt) has a 3 px light-yellow focus frame in place of
+  the 1 px white at 60% (`UiTheme.focus_box()`; `UiTheme.window_theme()` is
+  set on the window by Game, so text boxes and any other control get it
+  too). A chosen segment has a light border as well as its fill. Text on the
+  buttons and segments (including chosen and hovered) and the notes now reach
+  WCAG AA (4.5:1; the chosen segment's text was 3.9:1, hovered 3.2:1, and the
+  notes' alpha 0.55 white is now a solid light grey), and the sliders' tracks
+  are visible against the panel (3:1). `tests/accessibility_test.tscn` checks
+  the ratios from the same constants the themes use.
 - **Pausing:** in single player the game pauses while the menu is open
   (the city's sound goes on, so the sliders can be heard, and the stats
   keep counting); in co-op (any Net state but offline) it goes on, and a
@@ -2385,7 +2416,8 @@ deployed); in a computer's browser the co-op menu links to it.
   (`?quality=low` shows in the menu as "for this visit"); the menu's own
   changes are saved as usual. Keys: muted, volume_master, volume_effects,
   volume_ambience, quality, look_mouse, look_touch, invert_y, show_stats,
-  fullscreen (desktop), online_public.
+  fullscreen (desktop), online_public, ui_scale, reduced_motion,
+  camera_shake, speed_fov, blood.
 - **Tested:** `tests/options_test.tscn` (41 checks): settings saved and
   read back, the old mute switch moved in, "high" matching the scene, low
   and back to high while playing (everything above; at Times Square the far
@@ -2510,6 +2542,9 @@ deployed); in a computer's browser the co-op menu links to it.
   players far off cost a host's frames, physics and memory),
   `res://tests/audio_test.tscn`, `res://tests/options_test.tscn` (the
   options menu and the settings, with a settings file of its own),
+  `res://tests/accessibility_test.tscn` (the Accessibility page and what
+  reads it: UI size, shake, wide view, blood, contrast and the focus ring;
+  needs no city data),
   `res://tests/address_test.tscn` (the Go to box: the projection against
   pyproj's, then the hero sent to the Empire State Building lands on its
   sidewalk facing it; `--online` tries the real searches too) and

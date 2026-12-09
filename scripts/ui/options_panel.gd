@@ -2,7 +2,7 @@ class_name OptionsPanel
 extends Control
 ## The options menu: O opens and closes it (Esc too in the desktop builds;
 ## a gamepad's Start), and so do the gear button on touch screens and the
-## HUD's Options button. Four pages:
+## HUD's Options button. Five pages:
 ##   Hero      saved costume, hair, headgear and colors with a live preview
 ##   Game      going to an address, graphics quality (Auto, Low, Medium,
 ##             High), time of day, full screen, FPS and stats, joining the
@@ -10,6 +10,8 @@ extends Control
 ##   Sound     Master, Effects and Ambience volumes, and the sound switch (N)
 ##   Controls  look speed (mouse, or fingers on touch screens), up and down
 ##             swapped, and what the keys (or touch buttons) do
+##   Accessibility  the interface's size, reduced motion, camera shake, the
+##             view widening at speed, and blood (Accessibility reads them)
 ## Changes apply at once and are remembered (Settings; a slider saves once
 ## it stops moving). Its Co-op button opens the co-op menu instead: one menu
 ## at a time. In single player the game pauses while it's open (the sound
@@ -30,15 +32,15 @@ signal toggled(open: bool)
 ## has closed. Game takes the hero there (Game.travel_to).
 signal place_chosen(world_position: Vector3)
 
-const WIDTH := 690.0
-const NOTE_COLOR := Color(1.0, 1.0, 1.0, 0.55)
+const WIDTH := 740.0
+const NOTE_COLOR := UiTheme.NOTE_COLOR
 const KEY_COLOR := Color(1.0, 0.9, 0.6)
 ## A slider saves its setting once it has stood still this long (s).
 const SAVE_DELAY := 0.4
 ## How often the open menu checks for changes made elsewhere (N, T, the
 ## browser leaving full screen).
 const REFRESH_INTERVAL := 0.25
-const PAGE_NAMES: Array[String] = ["Game", "Hero", "Sound", "Controls"]
+const PAGE_NAMES: Array[String] = ["Game", "Hero", "Sound", "Controls", "Accessibility"]
 const LEVEL_NAMES: Array[String] = ["Low", "Medium", "High"]
 const TIME_NAMES: Array[String] = ["Dawn", "Day", "Dusk", "Night"]
 const VOLUME_NAMES := {"volume_master": "Master volume", "volume_effects": "Effects", "volume_ambience": "Ambience"}
@@ -96,6 +98,12 @@ var _stats: Button
 var _public: Button
 var _sound: Button
 var _invert: Button
+var _scale_buttons: Array[Button] = []  # Accessibility.UI_SCALES
+var _scale_note: Label
+var _reduce_motion: Button
+var _shake_buttons: Array[Button] = []  # Accessibility.SHAKE_LEVELS
+var _speed_fov: Button
+var _blood: Button
 var _address: LineEdit
 var _address_go: Button
 var _address_note: Label
@@ -201,6 +209,8 @@ func use_touch_layout() -> void:
 	_tabs.clear()
 	_quality_buttons.clear()
 	_time_buttons.clear()
+	_scale_buttons.clear()
+	_shake_buttons.clear()
 	_sliders.clear()
 	_build()
 	if visible:
@@ -294,6 +304,7 @@ func _refresh() -> void:
 	_set_toggle(_public, bool(Settings.get_value("online_public", true)))
 	_set_toggle(_sound, not GameAudio.is_muted())
 	_set_toggle(_invert, ThirdPersonCamera.look_y_sign() < 0.0)
+	_refresh_accessibility()
 
 
 func _refresh_sliders() -> void:
@@ -407,7 +418,8 @@ func _build() -> void:
 	var pages := VBoxContainer.new()
 	pages.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(pages)
-	for page in [_game_page(), HeroCustomizationPage.create(_touch), _sound_page(), _controls_page()]:
+	for page in [_game_page(), HeroCustomizationPage.create(_touch), _sound_page(), _controls_page(),
+			_accessibility_page()]:
 		pages.add_child(page)
 		_pages.append(page)
 
@@ -558,12 +570,93 @@ func _controls_page() -> VBoxContainer:
 		var what := Label.new()
 		what.text = line[1]
 		what.add_theme_font_size_override("font_size", 14)
-		what.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.8))
+		what.add_theme_color_override("font_color", UiTheme.TEXT_COLOR)
 		help.add_child(what)
 	var heading := _note("TOUCH CONTROLS" if _touch else "KEYS")
 	page.add_child(heading)
 	page.add_child(help)
 	return page
+
+
+## Comfort and readability. Each section is a heading and its rows, so the
+## settings other pages are about to get (key bindings, touch layout) have
+## their own place beside it: the Controls page.
+func _accessibility_page() -> VBoxContainer:
+	var page := _page_box()
+	page.add_child(_note("TEXT AND INTERFACE"))
+	var sizes := HBoxContainer.new()
+	sizes.add_theme_constant_override("separation", 6)
+	var group := ButtonGroup.new()
+	for scale in Accessibility.UI_SCALES:
+		var button := _segment("%d%%" % roundi(scale * 100.0))
+		button.button_group = group
+		button.pressed.connect(_choose_ui_scale.bind(scale))
+		sizes.add_child(button)
+		_scale_buttons.append(button)
+	_row(page, "Interface size", sizes)
+	_scale_note = _note("")
+	_scale_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	page.add_child(_scale_note)
+
+	page.add_child(_note("MOTION"))
+	_reduce_motion = _switch(func(on: bool) -> void:
+		# A shortcut for the three below; each can be changed after it.
+		Settings.set_value("reduced_motion", on)
+		Settings.set_value("camera_shake", "off" if on else "full")
+		Settings.set_value("speed_fov", not on)
+		_refresh())
+	_row(page, "Reduce motion", _reduce_motion)
+	var shakes := HBoxContainer.new()
+	shakes.add_theme_constant_override("separation", 6)
+	var shake_group := ButtonGroup.new()
+	for level in Accessibility.SHAKE_LEVELS:
+		var button := _segment(level.capitalize())
+		button.button_group = shake_group
+		button.pressed.connect(func() -> void:
+			Settings.set_value("camera_shake", level)
+			_refresh())
+		shakes.add_child(button)
+		_shake_buttons.append(button)
+	_row(page, "Camera shake", shakes)
+	_speed_fov = _switch(func(on: bool) -> void: Settings.set_value("speed_fov", on))
+	_row(page, "Widen the view at speed", _speed_fov)
+
+	page.add_child(_note("CONTENT"))
+	_blood = _switch(func(on: bool) -> void: Settings.set_value("blood", on))
+	_row(page, "Blood", _blood)
+	var note := _note("Reduce motion also stops the loading spinner. It starts out as your browser's or system's setting.")
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	page.add_child(note)
+	return page
+
+
+func _choose_ui_scale(scale: float) -> void:
+	Settings.set_value("ui_scale", scale)
+	Accessibility.apply_ui_scale(get_window(), _touch)
+	_refresh()
+
+
+func _refresh_accessibility() -> void:
+	if _scale_buttons.is_empty():
+		return
+	var chosen := Accessibility.ui_scale()
+	var most := Accessibility.max_ui_scale(float(get_window().size.y), _touch)
+	for i in _scale_buttons.size():
+		var scale := Accessibility.UI_SCALES[i]
+		_scale_buttons[i].set_pressed_no_signal(is_equal_approx(scale, chosen))
+		_scale_buttons[i].disabled = scale > most
+	_scale_note.text = "Makes all text and buttons bigger, in the game too."
+	if chosen > most:
+		_scale_note.text = "%d%% doesn't fit this screen, so it's shown at %d%%." % [
+			roundi(chosen * 100.0), roundi(most * 100.0)]
+	elif most < Accessibility.UI_SCALES[-1]:
+		_scale_note.text += " Bigger sizes don't fit this screen."
+	var shake := Accessibility.shake_level()
+	for i in _shake_buttons.size():
+		_shake_buttons[i].set_pressed_no_signal(Accessibility.SHAKE_LEVELS[i] == shake)
+	_set_toggle(_reduce_motion, Accessibility.reduced_motion())
+	_set_toggle(_speed_fov, Accessibility.speed_fov())
+	_set_toggle(_blood, Accessibility.blood())
 
 
 func _page_box() -> VBoxContainer:
@@ -647,38 +740,43 @@ func _note(text: String) -> Label:
 	var note := Label.new()
 	note.text = text
 	note.add_theme_color_override("font_color", NOTE_COLOR)
-	note.add_theme_font_size_override("font_size", 13)
+	note.add_theme_font_size_override("font_size", 14)
 	return note
 
 
 ## CoopPanel's buttons, page tabs and segments that light up when chosen,
-## and sliders big enough for a thumb.
+## and sliders big enough for a thumb. A chosen segment has a light border as
+## well as its fill (a state shown by color alone is hard to tell), and every
+## control gets UiTheme's focus ring.
 func _theme() -> Theme:
 	var theme := Theme.new()
 	theme.default_font_size = 15 if _touch else 16
 	var colors := {
-		"Button": {"normal": Color(0.2, 0.32, 0.55), "hover": Color(0.26, 0.4, 0.66),
+		"Button": {"normal": UiTheme.BUTTON_FILL, "hover": Color(0.26, 0.4, 0.66),
 			"pressed": Color(0.14, 0.24, 0.42), "disabled": Color(0.2, 0.2, 0.22)},
-		"SegmentButton": {"normal": Color(0.17, 0.19, 0.25), "hover": Color(0.23, 0.26, 0.34),
-			"pressed": Color(0.26, 0.42, 0.72), "hover_pressed": Color(0.3, 0.47, 0.78), "disabled": Color(0.2, 0.2, 0.22)},
+		"SegmentButton": {"normal": UiTheme.SEGMENT_FILL, "hover": Color(0.23, 0.26, 0.34),
+			"pressed": UiTheme.CHOSEN_FILL, "hover_pressed": Color(0.21, 0.38, 0.68), "disabled": Color(0.2, 0.2, 0.22)},
 	}
 	theme.set_type_variation(&"SegmentButton", &"Button")
 	for type: String in colors:
-		for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
+		for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 			var box := StyleBoxFlat.new()
 			box.bg_color = colors[type].get(state, colors[type].get("pressed", Color(0, 0, 0, 0)))
-			if state == "focus":
-				box.draw_center = false
-				box.border_color = Color(1.0, 1.0, 1.0, 0.6)
-				box.set_border_width_all(1)
+			if type == "SegmentButton" and state in ["pressed", "hover_pressed"]:
+				box.border_color = UiTheme.CHOSEN_BORDER
+				box.set_border_width_all(2)
 			box.set_corner_radius_all(5)
 			box.content_margin_left = 14.0
 			box.content_margin_right = 14.0
 			box.content_margin_top = 7.0
 			box.content_margin_bottom = 7.0
 			theme.set_stylebox(state, type, box)
+		theme.set_stylebox("focus", type, UiTheme.focus_box())
+		for color_name: String in ["font_color", "font_hover_color", "font_pressed_color",
+				"font_hover_pressed_color", "font_focus_color"]:
+			theme.set_color(color_name, type, UiTheme.TEXT_COLOR)
 	var track := StyleBoxFlat.new()
-	track.bg_color = Color(1.0, 1.0, 1.0, 0.16)
+	track.bg_color = Color(1.0, 1.0, 1.0, 0.35)
 	track.set_corner_radius_all(3)
 	track.content_margin_top = 3.0
 	track.content_margin_bottom = 3.0
@@ -693,12 +791,7 @@ func _theme() -> Theme:
 	theme.set_icon("grabber", "HSlider", _dot(grabber, Color(0.92, 0.94, 1.0)))
 	theme.set_icon("grabber_highlight", "HSlider", _dot(grabber, Color.WHITE))
 	theme.set_icon("grabber_disabled", "HSlider", _dot(grabber, Color(0.5, 0.5, 0.5)))
-	var focus := StyleBoxFlat.new()
-	focus.draw_center = false
-	focus.border_color = Color(1.0, 1.0, 1.0, 0.6)
-	focus.set_border_width_all(1)
-	focus.set_corner_radius_all(5)
-	theme.set_stylebox("focus", "HSlider", focus)
+	UiTheme.add_focus(theme, ["HSlider", "LineEdit"] as Array[String])
 	return theme
 
 

@@ -79,6 +79,7 @@ func _enter_tree() -> void:
 
 
 func _ready() -> void:
+	_apply_interface_settings()
 	var spawn := LaunchOptions.get_floats("spawn")
 	var facing := deg_to_rad(spawn[3]) if spawn.size() >= 4 else hero.facing
 	if spawn.size() >= 3:
@@ -340,10 +341,23 @@ func _add_options(quality: Quality) -> void:
 			_options.open())
 
 
+## The focus ring every menu shares, and the UI size from the options menu's
+## Accessibility page (kept to what fits as the window changes).
+func _apply_interface_settings() -> void:
+	var window := get_window()
+	window.theme = UiTheme.window_theme()
+	Accessibility.apply_ui_scale(window, false)
+	window.size_changed.connect(_on_window_resized)
+
+
+func _on_window_resized() -> void:
+	Accessibility.apply_ui_scale(get_window(), _touch_controls != null)
+
+
 ## On-screen controls for touch screens. The UI is then measured in CSS
 ## pixels, which browsers keep about the same physical size on every phone.
 func _add_touch_controls(started_by_touch: bool) -> void:
-	get_window().content_scale_factor = Device.touch_ui_scale()
+	Accessibility.apply_ui_scale(get_window(), true)
 	_touch_controls = TouchControls.new()
 	_touch_controls.name = "TouchControls"
 	_touch_controls.hero = hero

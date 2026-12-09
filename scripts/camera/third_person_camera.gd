@@ -5,7 +5,9 @@ extends Node3D
 ## the right stick to look around. The options menu sets the look speed
 ## (look_mouse, times mouse_sensitivity and stick_sensitivity) and whether up
 ## and down are swapped (invert_y; TouchControls follows both too). Pulls
-## back and widens the view at speed, and shakes on hard landings.
+## back and widens the view at speed, and shakes on hard landings and blows;
+## the options menu's Accessibility page turns the shake down or off and
+## stops the widening (Accessibility).
 ##
 ## The near plane moves out (up to NEAR_MAX) while nothing of the city is
 ## within CLEAR_RADIUS of the camera: with WebGL's depth buffer and a 40 km
@@ -102,14 +104,17 @@ func _process(delta: float) -> void:
 	rotation = Vector3(pitch, yaw, 0.0)
 	spring_arm.spring_length = _distance
 	spring_arm.position = Vector3(shoulder_offset, 0.0, 0.0)
-	var fov := lerpf(base_fov, max_fov, clampf((speed - 10.0) / 70.0, 0.0, 1.0))
+	var fov := base_fov
+	if Accessibility.speed_fov():
+		fov = lerpf(base_fov, max_fov, clampf((speed - 10.0) / 70.0, 0.0, 1.0))
 	camera.fov = lerpf(camera.fov, fov, 1.0 - exp(-4.0 * delta))
 
 	camera.near = _near_plane()
 
 	_shake = maxf(_shake - delta, 0.0)
-	camera.h_offset = randf_range(-1.0, 1.0) * _shake
-	camera.v_offset = randf_range(-1.0, 1.0) * _shake
+	var shake := _shake * Accessibility.shake_share()
+	camera.h_offset = randf_range(-1.0, 1.0) * shake
+	camera.v_offset = randf_range(-1.0, 1.0) * shake
 
 
 ## As far out as the hero in front and the city around allow (see the top).

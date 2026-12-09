@@ -316,19 +316,18 @@ func _build() -> void:
 ## Buttons that stand out from the dark panel.
 static func _theme() -> Theme:
 	var theme := Theme.new()
-	for state: String in ["normal", "hover", "pressed", "focus", "disabled"]:
+	for state: String in ["normal", "hover", "pressed", "disabled"]:
 		var box := StyleBoxFlat.new()
 		box.bg_color = {
 			"normal": Color(0.2, 0.32, 0.55), "hover": Color(0.26, 0.4, 0.66),
 			"pressed": Color(0.14, 0.24, 0.42), "disabled": Color(0.2, 0.2, 0.22)}.get(state, Color(0, 0, 0, 0))
-		if state == "focus":
-			box.draw_center = false
-			box.border_color = Color(1.0, 1.0, 1.0, 0.6)
-			box.set_border_width_all(1)
 		box.set_corner_radius_all(5)
 		box.content_margin_left = 14.0
 		box.content_margin_right = 14.0
 		box.content_margin_top = 7.0
 		box.content_margin_bottom = 7.0
 		theme.set_stylebox(state, "Button", box)
+	UiTheme.add_focus(theme)
+	for color_name: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		theme.set_color(color_name, "Button", UiTheme.TEXT_COLOR)
 	return theme
