@@ -37,6 +37,10 @@ const GROUNDED := 1
 const FROZEN := 2
 const CHARGING := 4
 const IN_WATER := 8
+## Wall running uses the unused web anchor slot for the facade normal, and
+## still looks like OnFoot to clients that don't know these flags.
+const WALL_RUNNING := 256
+const WALL_VAULTING := 512
 ## Joining players appear this far to the side of the host's hero (meters).
 const JOIN_SPACING := 3.0
 
@@ -112,9 +116,16 @@ func _encode(source: Hero) -> Array:
 	var swing := source.get_mode(&"Swing") as SwingMode
 	var flags := (GROUNDED if source.is_on_floor() else 0) | (FROZEN if source.frozen else 0) \
 		| (CHARGING if on_foot.charging else 0) | (IN_WATER if source.is_in_water() else 0)
+	var mode_index := MODES.find(source.mode.name)
+	var anchor_or_normal := WorldOrigin.to_world(swing.anchor)
+	if source.mode is WallRunMode:
+		var wall := source.mode as WallRunMode
+		flags |= WALL_RUNNING | (WALL_VAULTING if wall.vaulting else 0)
+		mode_index = MODES.find(&"OnFoot")
+		anchor_or_normal = wall.normal
 	return [Time.get_ticks_msec(), source.world_position(), source.velocity, source.facing,
-		MODES.find(source.mode.name), flags, on_foot.charge, source.health, source.hurt_time,
-		melee.step, melee.punch_id, WorldOrigin.to_world(swing.anchor), WorldOrigin.to_world(swing.web_point)]
+		mode_index, flags, on_foot.charge, source.health, source.hurt_time,
+		melee.step, melee.punch_id, anchor_or_normal, WorldOrigin.to_world(swing.web_point)]
 
 
 ## Moves a copy to where its player's hero was a moment ago.
@@ -131,8 +142,14 @@ func _follow(copy: Hero, snapshots: SnapshotBuffer) -> void:
 	copy.global_position = WorldOrigin.to_local((older[1] as Vector3).lerp(newer[1], weight))
 	copy.velocity = (older[2] as Vector3).lerp(newer[2], weight)
 	copy.facing = lerp_angle(older[3], newer[3], weight)
-	copy.set_mode(MODES[clampi(latest[4], 0, MODES.size() - 1)], false)
 	var flags: int = latest[5]
+	if flags & WALL_RUNNING:
+		var wall := copy.get_mode(&"WallRun") as WallRunMode
+		wall.normal = (latest[11] as Vector3).normalized()
+		wall.vaulting = flags & WALL_VAULTING != 0
+		copy.set_mode(&"WallRun", false)
+	else:
+		copy.set_mode(MODES[clampi(latest[4], 0, MODES.size() - 1)], false)
 	copy.remote_grounded = flags & GROUNDED != 0
 	copy.frozen = flags & FROZEN != 0
 	copy.remote_in_water = flags & IN_WATER != 0
@@ -145,7 +162,12 @@ func _follow(copy: Hero, snapshots: SnapshotBuffer) -> void:
 	melee.step = clampi(latest[9], 0, MeleeMode.COMBO.size() - 1)
 	melee.punch_id = latest[10]
 	var swing := copy.get_mode(&"Swing") as SwingMode
-	swing.anchor = WorldOrigin.to_local((older[11] as Vector3).lerp(newer[11], weight))
+	# Don't interpolate the web anchor from a snapshot containing a normal.
+	if flags & WALL_RUNNING == 0:
+		var anchor: Vector3 = newer[11] if int(older[5]) & WALL_RUNNING else older[11]
+		if int(newer[5]) & WALL_RUNNING == 0:
+			anchor = anchor.lerp(newer[11], weight)
+		swing.anchor = WorldOrigin.to_local(anchor)
 	swing.web_point = WorldOrigin.to_local((older[12] as Vector3).lerp(newer[12], weight))
 	if copy.remote_grounded and not was_grounded:
 		copy.landed.emit(fall_speed)

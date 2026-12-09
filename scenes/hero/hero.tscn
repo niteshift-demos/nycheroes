@@ -12,6 +12,8 @@
 [ext_resource type="Script" path="res://scripts/hero/modes/knocked_out_mode.gd" id="10_knocked_out"]
 [ext_resource type="Script" path="res://scripts/audio/hero_sounds.gd" id="11_sounds"]
 
+[ext_resource type="Script" path="res://scripts/hero/modes/wall_run_mode.gd" id="12_wall_run"]
+
 [sub_resource type="CapsuleShape3D" id="CapsuleShape3D_body"]
 radius = 0.35
 height = 1.8
@@ -54,6 +56,9 @@ script = ExtResource("9_dive")
 
 [node name="KnockedOut" type="Node" parent="."]
 script = ExtResource("10_knocked_out")
+
+[node name="WallRun" type="Node" parent="."]
+script = ExtResource("12_wall_run")
 
 [node name="Model" type="Node3D" parent="." node_paths=PackedStringArray("hero")]
 top_level = true

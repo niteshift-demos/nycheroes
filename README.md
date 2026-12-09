@@ -33,6 +33,8 @@ Windows and Mac versions are on the site's download page.
 | Jump (hold to charge) | Space | A |
 | Descend | C | B |
 | Sprint / super speed | Shift | L3 or left bumper |
+| Climb / run along a wall | Sprint into a facade, steer into it / along it | Sprint into a facade, steer into it / along it |
+| Kick off a wall | Space during a wall run | A during a wall run |
 | Toggle flight | F | Y |
 | Web | E or right mouse | Right trigger |
 | Attack | Left mouse | X |
@@ -40,7 +42,8 @@ Windows and Mac versions are on the site's download page.
 | Hero and options | O or Esc | |
 | Time of day | T | |
 
-Phones and tablets get touch controls.
+Phones and tablets get touch controls. Turn on SPEED to start a wall run
+and tap JUMP to kick away.
 
 ## Running it locally
 

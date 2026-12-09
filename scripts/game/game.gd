@@ -234,6 +234,11 @@ func _plays_public() -> bool:
 
 func _start_demo() -> void:
 	player_input.process_mode = Node.PROCESS_MODE_DISABLED
+	if LaunchOptions.get_string("demo") == "wall-run":
+		var wall_demo := WallRunDemo.new()
+		wall_demo.game = self
+		add_child(wall_demo)
+		return
 	hud.visible = false
 	var director := DemoDirector.new()
 	director.game = self

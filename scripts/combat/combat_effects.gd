@@ -92,6 +92,19 @@ func shockwave(at: Vector3, radius: float) -> void:
 	dust.color_ramp = _dust_fade
 
 
+## A small burst of masonry dust moving out from a sprinting hero's boots.
+func wall_dust(at: Vector3, normal: Vector3) -> void:
+	var dust := _burst(_dust_mesh, at, 7, 0.38)
+	dust.direction = normal
+	dust.spread = 53.0
+	dust.initial_velocity_min = 0.7
+	dust.initial_velocity_max = 2.3
+	dust.gravity = Vector3.DOWN * 5.0
+	dust.scale_amount_min = 0.25
+	dust.scale_amount_max = 0.55
+	dust.color_ramp = _dust_fade
+
+
 func _burst(mesh: Mesh, at: Vector3, amount: int, lifetime: float) -> CPUParticles3D:
 	var particles := CPUParticles3D.new()
 	particles.mesh = mesh
