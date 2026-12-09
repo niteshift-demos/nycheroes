@@ -21,6 +21,9 @@ Windows and Mac versions are on the site's download page.
 - **The hero:** running, super speed, charged super jumps, flight, web
   swinging, swimming, punch combos, dive attacks and landing slams; a
   customizable look and outfit.
+- **Ring races:** time trials through glowing rings over Times Square,
+  the Brooklyn Bridge, Central Park and Downtown: fly into a beacon of
+  light to start, beat your best time and your co-op friends' finish times.
 - **Co-op:** one big public game by default, or a private game with a code.
   Peers connect over WebRTC (relayed through TURN when they must).
 
@@ -39,6 +42,7 @@ Windows and Mac versions are on the site's download page.
 | Co-op menu | M | |
 | Hero and options | O or Esc | |
 | Time of day | T | |
+| Quit a ring race | Backspace | Back |
 
 Phones and tablets get touch controls.
 

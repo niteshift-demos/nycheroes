@@ -28,6 +28,9 @@ extends Node3D
 ## Its Go to box takes the hero to an address (travel_to): onto the sidewalk
 ## nearest it, facing it.
 ##
+## Ring races (RingRace, RaceHud): glowing beacons in the city start timed
+## courses of rings; Backspace quits one.
+##
 ## Phones and tablets: touch screens get on-screen controls (TouchControls;
 ## ?touch=1 or ?touch=0 forces them on or off, see Device), and a graphics
 ## quality preset is picked for the device (Quality; ?quality=low|medium|high),
@@ -95,6 +98,7 @@ func _ready() -> void:
 	quality.apply(time_of_day.sun, get_world_3d().environment, city, get_node("Crowd") as CrowdManager, encounters,
 		get_node_or_null("Traffic") as Traffic, get_node_or_null("Trains") as Trains, time_of_day)
 	_add_options(quality)
+	_add_ring_race()
 	_add_loading_screen()
 	_add_name_prompt()
 	if not Device.is_web() and bool(Settings.get_value("fullscreen", false)) and not LaunchOptions.has("screenshot"):
@@ -304,6 +308,20 @@ func _add_loading_screen() -> void:
 	_loading.city = city
 	_loading.hero = hero
 	hud.add_child(_loading)
+
+
+## The ring races and their HUD, under the menus.
+func _add_ring_race() -> void:
+	var race := RingRace.new()
+	race.name = "RingRace"
+	race.hero = hero
+	race.city = city
+	add_child(race)
+	var race_hud := RaceHud.new()
+	race_hud.name = "RaceHud"
+	race_hud.race = race
+	hud.add_child(race_hud)
+	hud.move_child(race_hud, coop_panel.get_index())
 
 
 ## The name prompt (see the top), over every other menu.
