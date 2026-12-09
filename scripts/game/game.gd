@@ -201,8 +201,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return  # (menus would open under the loading screen)
 	if _options.is_typing():
 		return
-	if (event.is_action_pressed("go_to") and not coop_panel.is_typing()
-			and not _name_prompt.visible and not LaunchOptions.has("demo")):
+	if event.is_action_pressed("go_to") and not coop_panel.is_typing() and not LaunchOptions.has("demo"):
 		coop_panel.close()
 		_options.open_go_to()
 		get_viewport().set_input_as_handled()

@@ -2331,20 +2331,25 @@ deployed); in a computer's browser the co-op menu links to it.
   does. One menu at a time: M swaps it for the co-op menu, and so does its
   "Co-op..." button; O swaps back; Esc closes the co-op menu. The HUD's help
   line says "O options". G opens the Game page and focuses its Go to box
-  directly. The loading tips point keyboard players to G and touch players
-  to Go to under the gear. `scripts/ui/options_panel.gd`, made by Game.
+  directly, including the browser's native input on touch screens. Escape
+  closes the focused Go to box. The loading tips point keyboard players to
+  G and touch players to Go to under the gear. `scripts/ui/options_panel.gd`,
+  made by Game.
 - **Pages:** Game: "Go to", a box for a street address, a place's name, a
   ZIP code or a latitude and longitude: Go (or Enter) looks it up (NYC
   Planning Labs GeoSearch for addresses and places, OpenStreetMap's
   Nominatim for ZIP codes; `scripts/util/address_search.gd`). Web searches
-  use browser fetch so the timeout covers the network and response body
-  independently of the game's frame rate. Editing, leaving Game or closing
-  Options cancels any pending lookup. The destination is projected the way
+  use browser fetch, allow 30 seconds per attempt and retry once on a
+  transient failure. A response already received survives a stalled
+  render frame. Coordinates separated by a comma or a space resolve
+  locally. Editing, leaving Game or closing Options cancels any pending
+  lookup. The destination is projected the way
   the tiles are built (`scripts/util/geo.gd`). The menu closes and the hero
   waits 60 m above the destination until the streets load, then appears
   on the nearest sidewalk facing the address (Game.travel_to). The HUD
   shows "Arrived at …" when control returns. Errors keep the menu open and
-  start with "Error:", and editing restores the format hint. On touch
+  start with "Error:", are exposed to assistive technology, and clear
+  when editing restores the format hint. On touch
   browsers the native address input is clipped to the scroll area.
   Then graphics quality (Auto, Low, Medium, High; a note says
   what Auto is on this device), time of day (dawn, day, dusk, night, as T
@@ -2518,8 +2523,9 @@ deployed); in a computer's browser the co-op menu links to it.
   players far off cost a host's frames, physics and memory),
   `res://tests/audio_test.tscn`, `res://tests/options_test.tscn` (the
   options menu and the settings, with a settings file of its own),
-  `res://tests/address_test.tscn` (projection against pyproj's, G and
-  address focus, error reset, and the hero arriving on the Empire State
+  `res://tests/address_test.tscn` (projection against pyproj's, local
+  space-separated coordinates, G and Escape, accessible errors and their
+  reset, and the hero arriving on the Empire State
   Building's sidewalk with a HUD confirmation; `--online` tries the real
   address and ZIP searches too) and
   `res://tests/traffic_test.tscn` (75 s of

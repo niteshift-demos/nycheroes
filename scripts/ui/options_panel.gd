@@ -99,6 +99,9 @@ var _public: Button
 var _sound: Button
 var _invert: Button
 var _address: LineEdit
+var _address_web_field: WebTextField
+## Canvas labels need a DOM live region to announce errors on the web.
+var _address_alert: JavaScriptObject
 var _address_go: Button
 var _address_note: Label
 var _search: AddressSearch
@@ -136,6 +139,12 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	process_mode = Node.PROCESS_MODE_ALWAYS  # (it pauses the game)
 	visible = false
+	if Device.is_web():
+		var document := JavaScriptBridge.get_interface("document")
+		_address_alert = document.createElement("div")
+		_address_alert.setAttribute("role", "alert")
+		_address_alert.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"
+		document.body.appendChild(_address_alert)
 	_search = AddressSearch.new()
 	_search.found.connect(_on_place_found)
 	_search.failed.connect(_show_address_error)
@@ -145,6 +154,11 @@ func _ready() -> void:
 	Net.state_changed.connect(func() -> void:
 		if _paused_game and Net.state != Net.State.OFFLINE:
 			_set_paused(false))  # co-op goes on
+
+
+func _exit_tree() -> void:
+	if _address_alert:
+		_address_alert.remove()
 
 
 ## Opens the menu; `by_key` puts the keyboard's focus on it.
@@ -168,8 +182,11 @@ func open(by_key := false) -> void:
 func open_go_to() -> void:
 	open()
 	_show_page(0)
-	_address.edit()
-	_address.select_all()
+	if _address_web_field:
+		_address_web_field.focus()
+	else:
+		_address.edit()
+		_address.select_all()
 
 
 ## Closes the menu. `by_pointer`: with a click or tap, which may capture the
@@ -237,9 +254,13 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	# A gamepad's Start or B (keys come through _unhandled_key_input).
-	if visible and event is InputEventJoypadButton \
-			and (event.is_action_pressed(&"options_menu") or event.is_action_pressed(&"ui_cancel")):
+	if not visible:
+		return
+	# Catch Escape before the address LineEdit uses it to leave edit mode.
+	var cancel_edit := event is InputEventKey and _address.is_editing() and event.is_action_pressed(&"ui_cancel")
+	var gamepad_close := (event is InputEventJoypadButton
+		and (event.is_action_pressed(&"options_menu") or event.is_action_pressed(&"ui_cancel")))
+	if cancel_edit or gamepad_close:
 		close()
 		get_viewport().set_input_as_handled()
 
@@ -459,6 +480,7 @@ func _game_page() -> VBoxContainer:
 	_address = LineEdit.new()
 	_address.placeholder_text = "Address, place, ZIP or coordinates"
 	_address.accessibility_name = "Go to"
+	_address.accessibility_description = ADDRESS_HINT
 	_address.max_length = 120
 	_address.keep_editing_on_text_submit = true
 	_address.virtual_keyboard_enabled = not (_touch and Device.is_web())
@@ -479,6 +501,8 @@ func _game_page() -> VBoxContainer:
 			field.line_edit = _address
 			field.capitals = false
 			field.clip_to = _scroll
+			field.cancel = close
+			_address_web_field = field
 			go_to.add_child(field)
 	_row(page, "Go to", go_to)
 	_address_note = _note(ADDRESS_HINT)
@@ -547,13 +571,16 @@ func _reset_address() -> void:
 
 
 func _show_address_error(message: String) -> void:
-	_show_address_note("Error: " + message, CoopPanel.ERROR_COLOR)
+	_show_address_note("Error: " + message, true)
 
 
-func _show_address_note(text: String, color := NOTE_COLOR) -> void:
+func _show_address_note(text: String, error := false) -> void:
 	_address_go.disabled = false
-	_address_note.add_theme_color_override("font_color", color)
+	_address_note.add_theme_color_override("font_color", CoopPanel.ERROR_COLOR if error else NOTE_COLOR)
 	_address_note.text = text
+	_address.accessibility_description = text
+	if _address_alert:
+		_address_alert.textContent = text if error else ""
 
 
 func _sound_page() -> VBoxContainer:

@@ -5,7 +5,7 @@ extends Node
 ## own address search (NYC Planning Labs GeoSearch: every address in the five
 ## boroughs, free, no key); a ZIP code on its own, with OpenStreetMap's
 ## (Nominatim; GeoSearch has none); or a latitude and longitude ("40.7484,
-## -73.9857", as maps copy them), straight away. Both services let browsers
+## -73.9857", with a comma or a space), straight away. Both services let browsers
 ## ask (CORS). One search at a time: a new one cancels the last.
 
 signal found(world_position: Vector3, label: String)
@@ -14,27 +14,57 @@ signal failed(message: String)
 const GEOSEARCH_URL := "https://geosearch.planninglabs.nyc/v2/search?size=1&text="
 const NOMINATIM_URL := "https://nominatim.openstreetmap.org/search?country=us&format=jsonv2&limit=1&postalcode="
 const TIMEOUT := 10.0
+const WEB_TIMEOUT := 30.0
 ## HTTPRequest needs several rendered frames to finish a web response, so
 ## its timer can expire even after the browser has downloaded the body.
 ## Time the fetch itself and let the browser handle response decompression.
 const WEB_LOOKUP := """
 window.nycAddressLookup = {
 	start(url, timeoutMs, complete) {
-		const controller = new AbortController();
-		const timer = setTimeout(() => controller.abort(), timeoutMs);
 		let canceled = false;
-		fetch(url, { signal: controller.signal })
-			.then(async response => [response.status, response.ok ? await response.text() : ''])
-			.catch(() => [0, ''])
-			.then(([status, body]) => {
+		let cancelActive;
+		function attempt(isRetry) {
+			const controller = new AbortController();
+			const started = performance.now();
+			const deadline = started + timeoutMs;
+			let timer = setTimeout(() => checkDeadline(true), timeoutMs);
+
+			function checkDeadline(allowGrace) {
+				// A response can land while a long render blocks the JS callbacks.
+				const received = performance.getEntriesByName(url, 'resource').some(
+					entry => entry.startTime >= started && entry.responseEnd > 0);
+				if (received) return;
+				// Resource timing may be unavailable, for example if its buffer is full.
+				if (allowGrace && performance.now() - deadline > 250) {
+					timer = setTimeout(() => checkDeadline(false), 2000);
+					return;
+				}
+				controller.abort();
+			}
+
+			cancelActive = () => {
 				clearTimeout(timer);
-				if (!canceled) complete(status, body);
-			});
+				controller.abort();
+			};
+			fetch(url, { signal: controller.signal })
+				.then(async response => [response.status, response.ok ? await response.text() : ''])
+				.catch(() => [0, ''])
+				.then(([status, body]) => {
+					clearTimeout(timer);
+					if (canceled) return;
+					if (!isRetry && (status === 0 || status === 408 || status >= 500)) {
+						const retry = setTimeout(() => attempt(true), 1000);
+						cancelActive = () => clearTimeout(retry);
+						return;
+					}
+					complete(status, body);
+				});
+		}
+		attempt(false);
 		return {
 			cancel() {
 				canceled = true;
-				clearTimeout(timer);
-				controller.abort();
+				cancelActive();
 			}
 		};
 	}
@@ -46,7 +76,7 @@ var _web_lookup: JavaScriptObject
 var _web_request: JavaScriptObject
 var _web_completed: JavaScriptObject
 var _zip := false
-var _lat_lon := RegEx.create_from_string("^\\s*(-?\\d+(?:\\.\\d+)?)\\s*,\\s*(-?\\d+(?:\\.\\d+)?)\\s*$")
+var _lat_lon := RegEx.create_from_string("^\\s*(-?\\d+(?:\\.\\d+)?)(?:\\s*,\\s*|\\s+)(-?\\d+(?:\\.\\d+)?)\\s*$")
 var _zip_code := RegEx.create_from_string("^\\s*(\\d{5})(?:-\\d{4})?\\s*$")
 
 
@@ -90,7 +120,7 @@ func search(text: String) -> void:
 	var url := NOMINATIM_URL + zip.get_string(1) if _zip else GEOSEARCH_URL + text.uri_encode()
 	if Device.is_web():
 		if _web_lookup:
-			_web_request = _web_lookup.start(url, TIMEOUT * 1000.0, _web_completed)
+			_web_request = _web_lookup.start(url, WEB_TIMEOUT * 1000.0, _web_completed)
 		else:
 			_lookup_failed("browser interface unavailable")
 		return

@@ -53,7 +53,13 @@ const SETUP_JS := """
 		if (api.onInput) api.onInput(el.value);
 	});
 	el.addEventListener('keydown', function (e) {
-		if (e.key !== 'Enter' || e.isComposing) return;
+		if (e.isComposing) return;
+		if (e.key === 'Escape' && api.onCancel) {
+			e.preventDefault();
+			api.onCancel();
+			return;
+		}
+		if (e.key !== 'Enter') return;
 		e.preventDefault();
 		el.blur();
 		if (api.onEnter) api.onEnter(el.value);
@@ -71,12 +77,16 @@ var line_edit: LineEdit
 ## The scroll viewport, when the LineEdit is inside one. The browser input
 ## sits above the canvas and otherwise ignores Godot's clipping.
 var clip_to: Control
+## Optional Escape action for the owner of this field.
+var cancel: Callable
 ## Whether what's typed goes in capitals (room codes do; names don't).
 var capitals := true
 
 var _api: JavaScriptObject
 var _input_callback: JavaScriptObject
 var _enter_callback: JavaScriptObject
+var _cancel_callback: JavaScriptObject
+var _focus_requested := false
 var _shown_rect := Rect2()
 var _shown_clip := ""
 
@@ -88,6 +98,14 @@ func _ready() -> void:
 	_api = JavaScriptBridge.get_interface("nycTextField")
 	_input_callback = JavaScriptBridge.create_callback(_on_input)
 	_enter_callback = JavaScriptBridge.create_callback(_on_enter)
+	if cancel.is_valid():
+		_cancel_callback = JavaScriptBridge.create_callback(func(_args: Array) -> void: cancel.call())
+
+
+## Focus the browser input once its LineEdit has been laid out and scrolled into view.
+func focus() -> void:
+	_focus_requested = true
+	_sync_overlay()
 
 
 func _exit_tree() -> void:
@@ -95,7 +113,12 @@ func _exit_tree() -> void:
 
 
 func _process(_delta: float) -> void:
+	_sync_overlay()
+
+
+func _sync_overlay() -> void:
 	if not line_edit.is_visible_in_tree():
+		_focus_requested = false
 		_hide()
 		return
 	# The LineEdit's box in CSS pixels: UI units, then screen pixels, then CSS.
@@ -115,7 +138,7 @@ func _process(_delta: float) -> void:
 			(visible_rect.position.y - rect.position.y) / ratio, (rect.end.x - visible_rect.end.x) / ratio,
 			(rect.end.y - visible_rect.end.y) / ratio, (visible_rect.position.x - rect.position.x) / ratio]
 	rect = Rect2(rect.position / ratio, rect.size / ratio)
-	if _owner == self and rect.is_equal_approx(_shown_rect) and clip == _shown_clip:
+	if _owner == self and rect.is_equal_approx(_shown_rect) and clip == _shown_clip and not _focus_requested:
 		return
 	_shown_rect = rect
 	_shown_clip = clip
@@ -123,10 +146,15 @@ func _process(_delta: float) -> void:
 	_owner = self
 	_api.onInput = _input_callback
 	_api.onEnter = _enter_callback
+	_api.onCancel = _cancel_callback
 	# 16 px or more, or iPhones zoom the page in on the box.
 	var font_size := maxf(16.0, line_edit.get_theme_font_size("font_size") * to_screen.get_scale().y / ratio)
 	_api.show(rect.position.x, rect.position.y, rect.size.x, rect.size.y, font_size,
 		line_edit.text, line_edit.placeholder_text, line_edit.max_length, capitals, line_edit.accessibility_name, clip)
+	if _focus_requested:
+		_focus_requested = false
+		_api.el.focus()
+		_api.el.select()
 
 
 func _hide() -> void:

@@ -95,6 +95,9 @@ func _check_parsing() -> void:
 	search.search("  40.7484, -73.9857 ")
 	_check(got.size() == 1 and (got[0][0] as Vector3).distance_to(Geo.to_world(40.7484, -73.9857)) < 0.01,
 		"a typed latitude and longitude is found at once")
+	search.search("40.755 -73.980")
+	_check(got.size() == 2 and (got[1][0] as Vector3).distance_to(Geo.to_world(40.755, -73.980)) < 0.01,
+		"coordinates separated by a space also resolve synchronously")
 	search.queue_free()
 
 
@@ -103,15 +106,20 @@ func _check_menu() -> void:
 	_check(_options._address.is_visible_in_tree() and _options._page == 0, "the Go to box is on the Game page, shown first")
 	_options._show_page(1)
 	_options.close()
-	await _press_go_to()
+	await _press_key(KEY_G)
 	_check(_options.visible and _options._page == 0 and _options._address.is_editing(),
 		"G reopens Options on Game and starts editing the address")
+	await _press_key(KEY_ESCAPE)
+	_check(not _options.visible, "a single Escape closes Go to while the address is focused")
+	await _press_key(KEY_G)
 	# Off the map: Albany.
 	_options._address.text = "42.6526, -73.7562"
 	_options._address_go.pressed.emit()
 	_check(_options.visible and _options._address_note.text.begins_with("Error: ")
 		and _options._address_note.text.contains("isn't on the city's map") and _options._address.is_editing(),
 		"somewhere off the map keeps the menu open and says so (%s)" % _options._address_note.text)
+	_check(_options._address.accessibility_description == _options._address_note.text,
+		"the address field describes the current error to assistive technology")
 	var chosen: Array = []
 	_options.place_chosen.connect(func(at: Vector3, label: String) -> void: chosen.append([at, label]), CONNECT_ONE_SHOT)
 	_options._address.text = EMPIRE_STATE
@@ -142,10 +150,11 @@ func _check_menu() -> void:
 	_check(_hero.is_on_floor() or absf(_hero.velocity.y) < 1.0, "standing on the sidewalk, not falling")
 
 
-func _press_go_to() -> void:
+func _press_key(keycode: Key) -> void:
 	for pressed: bool in [true, false]:
 		var event := InputEventKey.new()
-		event.physical_keycode = KEY_G
+		event.keycode = keycode
+		event.physical_keycode = keycode
 		event.pressed = pressed
 		Input.parse_input_event(event)
 		await _wait(0.05)
