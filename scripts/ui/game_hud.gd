@@ -141,7 +141,7 @@ func _draw_coop_status() -> void:
 		if _options_button and _options_button.visible:  # (left of it)
 			at.x -= _options_button.size.x + 4.0
 		if touch_controls:  # under the co-op button
-			at = Vector2(size.x - touch_controls.safe_insets.z - width - 16.0, touch_controls.safe_insets.y + 78.0)
+			at = Vector2(size.x - touch_controls.safe_insets.z - width - 16.0, touch_controls.top_bar_bottom + 24.0)
 		_text(at, line, 16)
 	# Notices: centered, under the debug text in the top left.
 	var y := maxf(size.y * 0.2, 130.0)

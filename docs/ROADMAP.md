@@ -1865,6 +1865,24 @@ phone, in the phone's browser, at https://nycheroes.party.
   press the same input actions as the keyboard, so the hero is unchanged.
   The UI is measured in CSS pixels, so it's the same physical size on
   every phone.
+- **Touch layout options** (UX council follow-up; Options > Controls on a
+  touch screen, saved as `touch_left_handed`, `touch_scale` 80-140% and
+  `touch_opacity` 30-100%): a left-handed layout mirrors the stick, its
+  zone and the button arc (the top bar of speaker, full screen, CO-OP and
+  gear stays on the right, clear of the stick and GameHud's notices);
+  buttons grow with the size setting, but not past the top bar or the
+  stick on a small screen (`REACH_UP`, `REACH_ACROSS`), and never under 46
+  px across (`FLOOR_SCALE`; the top bar is 44 px and grows with the
+  setting). Each button has a small drawn icon above its word (chevrons,
+  burst, web, wings, bolt; a down arrow for DIVE), FLY and SPEED when on
+  show a second ring and a tick as well as the red fill, the ghost stick is
+  labelled MOVE, and the first visits show "Drag here to look around" until
+  the first camera turn (`touch_hint_seen`). The fill is darker (50%) so
+  white labels read over a bright sky, buttons give a 12 ms vibration where
+  the phone can, and DOWN takes WEB's place while flying so the layout is
+  narrower and fits portrait. Tested by `tests/touch_controls_test.tscn`
+  (mirroring, sizes, 44 px floors, nothing off screen, overlapping or over
+  the stick on four screen sizes with insets, opacity, the options rows).
 - **Detection** (`scripts/util/device.gd`): on when the browser's main
   pointer is a finger, or at the first real touch; `?touch=1` / `?touch=0`
   force it. Off on desktop and in headless tests.
@@ -1872,9 +1890,14 @@ phone, in the phone's browser, at https://nycheroes.party.
   text box over the room-code field so the phone's keyboard comes up
   (`scripts/ui/web_text_field.gd`; Godot's experimental virtual keyboard
   doesn't work on iOS).
-- **The page** (the export's head include): covers the notch, no zoom,
-  scrolling, pull-to-refresh, selection or long-press menu; a "turn your
-  phone sideways" overlay in portrait; fullscreen and landscape lock on the
+- **The page** (the export's head include): covers the notch, no
+  scrolling, pull-to-refresh, selection or long-press menu (the page can
+  zoom, for low vision; the canvas has `touch-action: none`, so a pinch in
+  the game doesn't); a "turn your phone sideways" overlay in portrait with
+  a "Play upright instead" button (remembered for the visit; the layout
+  works in portrait, only the view is narrow; the overlay is an
+  `alertdialog`, and its turning phone stops under reduced motion);
+  fullscreen and landscape lock on the
   first tap where browsers allow it (iPhones can't; the overlay suggests
   Add to Home Screen, which runs without browser bars).
 - **Quality presets** (`scripts/util/quality.gd`; `?quality=low|medium|high`,
@@ -2385,7 +2408,8 @@ deployed); in a computer's browser the co-op menu links to it.
   (`?quality=low` shows in the menu as "for this visit"); the menu's own
   changes are saved as usual. Keys: muted, volume_master, volume_effects,
   volume_ambience, quality, look_mouse, look_touch, invert_y, show_stats,
-  fullscreen (desktop), online_public.
+  fullscreen (desktop), online_public, touch_left_handed, touch_scale,
+  touch_opacity, touch_hint_seen.
 - **Tested:** `tests/options_test.tscn` (41 checks): settings saved and
   read back, the old mute switch moved in, "high" matching the scene, low
   and back to high while playing (everything above; at Times Square the far
@@ -2510,6 +2534,8 @@ deployed); in a computer's browser the co-op menu links to it.
   players far off cost a host's frames, physics and memory),
   `res://tests/audio_test.tscn`, `res://tests/options_test.tscn` (the
   options menu and the settings, with a settings file of its own),
+  `res://tests/touch_controls_test.tscn` (the touch layout settings and
+  their options rows; no city needed),
   `res://tests/address_test.tscn` (the Go to box: the projection against
   pyproj's, then the hero sent to the Empire State Building lands on its
   sidewalk facing it; `--online` tries the real searches too) and

@@ -96,6 +96,7 @@ var _stats: Button
 var _public: Button
 var _sound: Button
 var _invert: Button
+var _left_handed: Button
 var _address: LineEdit
 var _address_go: Button
 var _address_note: Label
@@ -294,6 +295,7 @@ func _refresh() -> void:
 	_set_toggle(_public, bool(Settings.get_value("online_public", true)))
 	_set_toggle(_sound, not GameAudio.is_muted())
 	_set_toggle(_invert, ThirdPersonCamera.look_y_sign() < 0.0)
+	_set_toggle(_left_handed, bool(Settings.get_value("touch_left_handed", false)))
 
 
 func _refresh_sliders() -> void:
@@ -543,6 +545,8 @@ func _controls_page() -> VBoxContainer:
 	_row(page, "Look speed", slider.get_parent())
 	_invert = _switch(func(on: bool) -> void: Settings.set_value("invert_y", on))
 	_row(page, "Swap looking up and down", _invert)
+	if _touch:
+		_touch_layout_rows(page)
 	var help := GridContainer.new()
 	help.columns = 2
 	help.add_theme_constant_override("h_separation", 16)
@@ -564,6 +568,20 @@ func _controls_page() -> VBoxContainer:
 	page.add_child(heading)
 	page.add_child(help)
 	return page
+
+
+## TouchControls' layout: mirrored for the left hand, button size and opacity.
+func _touch_layout_rows(page: VBoxContainer) -> void:
+	_left_handed = _switch(func(on: bool) -> void: Settings.set_value("touch_left_handed", on))
+	_row(page, "Left-handed layout", _left_handed)
+	var size_slider := _slider(TouchControls.SCALE_MIN * 100.0, TouchControls.SCALE_MAX * 100.0, 5.0,
+		func(value: float) -> void: _save_later("touch_scale", value / 100.0))
+	_sliders["touch_scale"] = size_slider
+	_row(page, "Button size", size_slider.get_parent())
+	var opacity := _slider(TouchControls.OPACITY_MIN * 100.0, 100.0, 5.0,
+		func(value: float) -> void: _save_later("touch_opacity", value / 100.0))
+	_sliders["touch_opacity"] = opacity
+	_row(page, "Button opacity", opacity.get_parent())
 
 
 func _page_box() -> VBoxContainer:
