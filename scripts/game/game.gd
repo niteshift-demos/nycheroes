@@ -235,6 +235,7 @@ func _plays_public() -> bool:
 func _start_demo() -> void:
 	player_input.process_mode = Node.PROCESS_MODE_DISABLED
 	if LaunchOptions.get_string("demo") == "wall-run":
+		(hud.get_node("DebugLabel") as DebugHud).hide()
 		var wall_demo := WallRunDemo.new()
 		wall_demo.game = self
 		add_child(wall_demo)
