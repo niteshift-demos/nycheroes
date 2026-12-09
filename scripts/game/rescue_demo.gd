@@ -75,7 +75,10 @@ func _physics_process(delta: float) -> void:
 		Step.CARRY:
 			_carry()
 		Step.CHEER:
-			hero.input.aim = Vector3.FORWARD.rotated(Vector3.UP, _yaw)
+			if is_instance_valid(director.civilian):  # (the camera on the dancing civilian and the ambulance)
+				_look(WorldOrigin.to_local(director.civilian.center()) - hero.global_position, -0.1)
+				_side = lerpf(_side, 0.6, 0.05)
+			hero.input.aim = Vector3.UP
 			if _time > CHEER_SECONDS:
 				_go(Step.DONE)
 				print("[demo] finished (frame %d)" % Engine.get_frames_drawn())
@@ -102,7 +105,7 @@ func _fly_to_ledge() -> void:
 	_take_off()
 	_side = lerpf(_side, 0.9, 0.05)
 	var to := WorldOrigin.to_local(civilian.center()) - hero.global_position
-	_look(to, -0.1)
+	_look(to)
 	if civilian.state != RescueCivilian.State.LEDGE:
 		_go(Step.CATCH)
 		return
@@ -132,14 +135,14 @@ func _catch() -> void:
 	_take_off()
 	_side = lerpf(_side, 0.9, 0.05)
 	if civilian.velocity.y > -14.0:
-		_look(WorldOrigin.to_local(civilian.center()) - hero.global_position, -0.15)
+		_look(WorldOrigin.to_local(civilian.center()) - hero.global_position)
 		return  # (wait for them to fall a little before swooping in)
 	var target := WorldOrigin.to_local(civilian.center()) + civilian.velocity * 0.25
 	var to := target - hero.global_position
 	hero.input.aim = to.normalized()
 	hero.input.stick = Vector2(0.0, -1.0)
 	hero.input.sprint_held = to.length() > 8.0
-	_look(to, -0.25)
+	_look(to)
 
 
 func _carry() -> void:
@@ -173,7 +176,9 @@ func _take_off() -> void:
 		hero.input.fly_toggle_pressed = true
 
 
-## Points the camera along `direction`, pitched by `pitch`.
-func _look(direction: Vector3, pitch: float) -> void:
+## Points the camera along `direction`, level or tilted up and down to it
+## (or by `pitch` when given).
+func _look(direction: Vector3, pitch := NAN) -> void:
+	var level := Vector2(direction.x, direction.z).length()
 	_yaw = atan2(-direction.x, -direction.z)
-	_pitch = pitch
+	_pitch = clampf(atan2(direction.y, maxf(level, 0.1)), -0.5, 0.8) if is_nan(pitch) else pitch

@@ -2407,9 +2407,10 @@ deployed); in a computer's browser the co-op menu links to it.
   rooftops per physics tick: a random spot 40-120 m away (mostly ahead of
   the camera) is cast down onto a roof, and a walk over the flat roof
   toward the hero finds the edge, a drop of at least 5 m. It must fall
-  16-160 m to the street (also looked for by casting down), with nothing in
-  the way of the fall. Nothing found in 40 samples, or the hero too high
-  up: it tries again 8 s later.
+  16-160 m to the street (also looked for by casting down), with nothing
+  to land on in between but an awning (a setback or a lower roof would end
+  the fall where the hero can't catch it). Nothing found in 90 samples
+  (3 a tick), or the hero too high up: it tries again 4 s later.
 - **Alert:** `scripts/ui/rescue_hud.gd` (under the menus): the banner
   "CIVILIAN IN DANGER" with the seconds left, a red marker (an arrow over
   them on screen, or at the screen's edge, with the distance), a scream, and

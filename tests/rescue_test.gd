@@ -178,7 +178,7 @@ func _carrying_and_handing_over() -> void:
 	_check("bringing them to the ambulance hands them over", handed)
 	_check("... counted once, with the signal", _director.rescued_count == 1 and _rescued_signals == 1)
 	_check("... a health bonus (%.0f)" % _hero.health, _hero.health > 40.0 + RescueDirector.REWARD_HEALTH - 5.0)
-	_check("... and the \"RESCUED!\" toast", _director.toast == "RESCUED!" and Time.get_ticks_msec() < _director.toast_until_msec)
+	_check("... and the \"RESCUED!\" toast", _director.toast == "RESCUED!" and _director.toast_left > 0.0)
 	await _clear_rescue()
 
 

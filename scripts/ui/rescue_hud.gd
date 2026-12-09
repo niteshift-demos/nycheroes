@@ -65,8 +65,8 @@ func _draw() -> void:
 				if is_instance_valid(director.drop_zone):
 					_marker(WorldOrigin.to_local(director.drop_zone.world_position) + Vector3.UP * 3.0, "AMBULANCE",
 						SAFE_COLOR, RescueDropZone.RADIUS * 2.0, touch)
-	if Time.get_ticks_msec() < director.toast_until_msec:
-		var left := float(director.toast_until_msec - Time.get_ticks_msec()) / (RescueDirector.TOAST_TIME * 1000.0)
+	if director.toast_left > 0.0:
+		var left := director.toast_left / RescueDirector.TOAST_TIME
 		var alpha := clampf(left * 3.0, 0.0, 1.0)
 		var grow := 1.0 + 0.25 * clampf((left - 0.85) / 0.15, 0.0, 1.0)  # pops in
 		var color := Color(director.toast_color, alpha)

@@ -34,9 +34,9 @@ const LEDGE_RANGE := Vector2(40.0, 120.0)
 const MIN_FALL := 16.0
 const MAX_FALL := 160.0
 ## Roof samples tried per physics tick, and in all before giving up for a while.
-const SAMPLES_PER_TICK := 2
-const MAX_SAMPLES := 40
-const RETRY_DELAY := 8.0
+const SAMPLES_PER_TICK := 3
+const MAX_SAMPLES := 90
+const RETRY_DELAY := 4.0
 ## Where it's a roof: a flat enough surface.
 const ROOF_NORMAL_Y := 0.85
 ## Walking to a roof's edge to find it: step and furthest (m); an edge is where
@@ -80,10 +80,11 @@ signal peer_rescued(player: int)
 var civilian: RescueCivilian
 var drop_zone: RescueDropZone
 var rescued_count := 0
-## What the toast in the middle of the screen says, and until when (msec).
+## What the toast in the middle of the screen says, and the seconds (of game
+## time, so a slow recording keeps it as long) it has left.
 var toast := ""
 var toast_color := Color.WHITE
-var toast_until_msec := 0
+var toast_left := 0.0
 ## Seconds left before a civilian on a ledge slips.
 var ledge_left := 0.0
 ## For tests and videos: turned off, or a rescue every this many seconds (0: the usual).
@@ -131,6 +132,10 @@ func trigger_now() -> void:
 ## Whether a rescue is going on.
 func is_active() -> bool:
 	return civilian != null and is_instance_valid(civilian)
+
+
+func _process(delta: float) -> void:
+	toast_left = maxf(toast_left - delta, 0.0)
 
 
 func _physics_process(delta: float) -> void:
@@ -488,7 +493,7 @@ func _sound(sound: StringName, world: Vector3, volume_db := 0.0, pitch := 1.0) -
 func _show_toast(text: String, color: Color) -> void:
 	toast = text
 	toast_color = color
-	toast_until_msec = Time.get_ticks_msec() + int(TOAST_TIME * 1000.0)
+	toast_left = TOAST_TIME
 
 
 ## A line at the top of the screen (the HUD's notices).
