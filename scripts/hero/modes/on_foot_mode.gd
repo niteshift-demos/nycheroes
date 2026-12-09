@@ -145,6 +145,13 @@ func begin_jump() -> void:
 	_jump_handed_over = true
 
 
+## Opening a menu drops a held charge without simulating a jump release.
+func cancel_jump_charge() -> void:
+	charging = false
+	charge = 0.0
+	_jump_handed_over = false
+
+
 func _update_jump(delta: float) -> void:
 	if hero.jump_pressed:
 		charging = true

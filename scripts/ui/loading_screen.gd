@@ -13,22 +13,6 @@ const AFTER_LOAD_LIMIT := 6.0
 const FADE_TIME := 0.6
 const BACKGROUND := Color(0.05, 0.06, 0.09)
 const ACCENT := Color(0.85, 0.12, 0.12)
-const TIPS: Array[String] = [
-	"Shift: super speed. Run into thugs to bowl them over.",
-	"Hold Space to charge a super jump.",
-	"F to fly; Space and C go up and down.",
-	"E or right mouse shoots a web to swing from.",
-	"Punch in the air for a dive attack.",
-	"M: play with everyone online, alone, or with friends.",
-	"T steps the time of day on.",
-	"O opens the options: graphics, sound, controls.",
-]
-const TOUCH_TIPS: Array[String] = [
-	"The right side of the screen looks around.",
-	"Hold jump to charge a super jump.",
-	"The co-op button: play with everyone online, alone, or with friends.",
-	"The gear opens the options: graphics, sound, controls.",
-]
 const TIP_TIME := 5.0
 
 @export var city: CityStreamer
@@ -42,20 +26,42 @@ var _progress := 0.0
 var _loaded_at := -1.0
 var _time := 0.0
 var _fading := false
-var _tips := TIPS
+var _tips: Array[String]
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	_tips = _keyboard_tips()
 	_build()
 	city.initial_load_finished.connect(func(_seconds: float) -> void: _loaded_at = _time, CONNECT_ONE_SHOT)
 
 
 ## Touch screens get tips about the on-screen controls.
 func use_touch_layout() -> void:
-	_tips = TOUCH_TIPS
+	_tips = [
+		"The right side of the screen looks around.",
+		"Tap JUMP once to charge and again to jump." if InputBindings.toggles(&"jump") else "Hold JUMP to charge a super jump.",
+		"The co-op button lets you play with friends.",
+		"The gear opens the options.",
+	]
 	_tip.text = _tips[0]
+
+
+func _keyboard_tips() -> Array[String]:
+	var source := InputBindings.Source.KEYBOARD if Input.get_connected_joypads().is_empty() else InputBindings.Source.GAMEPAD
+	var binding := func(action: StringName) -> String: return InputBindings.binding_label(action, source)
+	return [
+		"%s for super speed. Run into thugs to bowl them over." % binding.call(&"sprint"),
+		("%s starts and releases a super jump charge." if InputBindings.toggles(&"jump") else
+			"Hold %s to charge a super jump.") % binding.call(&"jump"),
+		("%s toggles flight. %s and %s go up and down." if InputBindings.toggles(&"fly_toggle") else
+			"Hold %s to fly. %s and %s go up and down.") % [
+				binding.call(&"fly_toggle"), binding.call(&"jump"), binding.call(&"descend")],
+		"%s shoots a web to swing from." % binding.call(&"web"),
+		"%s punches on the ground and dives in the air." % binding.call(&"attack"),
+		"%s opens co-op. %s opens options." % [binding.call(&"coop_menu"), binding.call(&"options_menu")],
+	]
 
 
 func _process(delta: float) -> void:

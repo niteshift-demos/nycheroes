@@ -1,7 +1,6 @@
 class_name OptionsPanel
 extends Control
-## The options menu: O opens and closes it (Esc too in the desktop builds;
-## a gamepad's Start), and so do the gear button on touch screens and the
+## The options menu: the Options action opens and closes it, and so do the gear button on touch screens and the
 ## HUD's Options button. Four pages:
 ##   Hero      saved costume, hair, headgear and colors with a live preview
 ##   Game      going to an address, graphics quality (Auto, Low, Medium,
@@ -9,7 +8,7 @@ extends Control
 ##             public game automatically
 ##   Sound     Master, Effects and Ambience volumes, and the sound switch (N)
 ##   Controls  look speed (mouse, or fingers on touch screens), up and down
-##             swapped, and what the keys (or touch buttons) do
+##             swapped, remapping and hold-or-toggle choices
 ## Changes apply at once and are remembered (Settings; a slider saves once
 ## it stops moving). Its Co-op button opens the co-op menu instead: one menu
 ## at a time. In single player the game pauses while it's open (the sound
@@ -32,7 +31,6 @@ signal place_chosen(world_position: Vector3)
 
 const WIDTH := 690.0
 const NOTE_COLOR := Color(1.0, 1.0, 1.0, 0.55)
-const KEY_COLOR := Color(1.0, 0.9, 0.6)
 ## A slider saves its setting once it has stood still this long (s).
 const SAVE_DELAY := 0.4
 ## How often the open menu checks for changes made elsewhere (N, T, the
@@ -42,35 +40,6 @@ const PAGE_NAMES: Array[String] = ["Game", "Hero", "Sound", "Controls"]
 const LEVEL_NAMES: Array[String] = ["Low", "Medium", "High"]
 const TIME_NAMES: Array[String] = ["Dawn", "Day", "Dusk", "Night"]
 const VOLUME_NAMES := {"volume_master": "Master volume", "volume_effects": "Effects", "volume_ambience": "Ambience"}
-const KEYS: Array[Array] = [
-	["W A S D", "move"],
-	["Mouse", "look around (click the game first)"],
-	["Left mouse", "punch; in the air, a dive attack (hold W to call it off)"],
-	["Space", "jump; hold for a super jump"],
-	["Shift", "super speed"],
-	["F", "fly; Space and C go up and down"],
-	["E, right mouse", "web swing (hold)"],
-	["M", "co-op"],
-	["O", "options (this menu)"],
-	["N", "sound off and on"],
-	["T", "time of day"],
-	["F1", "free camera (wheel: its speed)"],
-]
-const DESKTOP_KEYS: Array[Array] = [
-	["Esc", "options too"],
-	["F11", "full screen"],
-]
-const TOUCH_HELP: Array[Array] = [
-	["Left side", "move: the stick follows your thumb"],
-	["Drag elsewhere", "look around"],
-	["PUNCH", "punch; DIVE in the air (push the stick up to call it off)"],
-	["JUMP", "hold for a super jump; UP while flying"],
-	["WEB", "hold to swing"],
-	["FLY", "fly; DOWN goes down"],
-	["SPEED", "super speed, on and off"],
-	["CO-OP", "play with friends"],
-]
-
 ## Set by Game.
 var coop_panel: CoopPanel
 var quality: Quality
@@ -81,6 +50,8 @@ var city: CityStreamer
 var debug_label: Control
 
 var _touch := false
+var _bindings: ControlsBindingsPage
+var _close_hint: Label
 var _panel: PanelContainer
 var _scroll: ScrollContainer
 var _pages: Array[Control] = []
@@ -108,25 +79,6 @@ var _refresh_cooldown := 0.0
 var _unsaved := {}  # setting key -> value
 var _save_at := 0
 var _fits_left := 0
-
-
-## Adds the "options_menu" action: O (and Esc in the desktop builds, where
-## it reaches the game; browsers keep it for leaving the pointer lock and
-## full screen) and a gamepad's Start.
-static func add_action() -> void:
-	if InputMap.has_action(&"options_menu"):
-		return
-	InputMap.add_action(&"options_menu")
-	var keys: Array[Key] = [KEY_O]
-	if not Device.is_web():
-		keys.append(KEY_ESCAPE)
-	for keycode in keys:
-		var key := InputEventKey.new()
-		key.physical_keycode = keycode
-		InputMap.action_add_event(&"options_menu", key)
-	var start := InputEventJoypadButton.new()
-	start.button_index = JOY_BUTTON_START
-	InputMap.action_add_event(&"options_menu", start)
 
 
 func _ready() -> void:
@@ -167,6 +119,7 @@ func open(by_key := false) -> void:
 func close(by_pointer := false, recapture := true) -> void:
 	if not visible:
 		return
+	_bindings.cancel_capture()
 	visible = false
 	_save_now()
 	get_viewport().gui_release_focus()
@@ -189,7 +142,7 @@ func toggle(by_key := false) -> void:
 
 
 ## Set up for fingers: taller rows and buttons, the touch buttons' help
-## instead of the keys', and the finger's look speed.
+## alongside the bindings, and the finger's look speed.
 func use_touch_layout() -> void:
 	if _touch:
 		return
@@ -208,21 +161,26 @@ func use_touch_layout() -> void:
 		_refresh_sliders()
 
 
-func _unhandled_key_input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
 	if not visible or is_typing():
 		return
-	if event.is_action_pressed(&"options_menu") or event.is_action_pressed(&"ui_cancel"):
+	if InputBindings.pressed(event, &"options_menu") or event.is_action_pressed(&"ui_cancel"):
 		close()
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed(&"coop_menu"):
+	elif InputBindings.pressed(event, &"coop_menu"):
 		_open_coop()
 		get_viewport().set_input_as_handled()
 
 
 func _input(event: InputEvent) -> void:
-	# A gamepad's Start or B (keys come through _unhandled_key_input).
-	if visible and event is InputEventJoypadButton \
-			and (event.is_action_pressed(&"options_menu") or event.is_action_pressed(&"ui_cancel")):
+	if not visible:
+		return
+	if _bindings.capture(event):
+		get_viewport().set_input_as_handled()
+		return
+	# Start and B close the menu even with a focused gamepad control.
+	if (event is InputEventJoypadButton or event is InputEventJoypadMotion) and (
+			InputBindings.pressed(event, &"options_menu") or event.is_action_pressed(&"ui_cancel")):
 		close()
 		get_viewport().set_input_as_handled()
 
@@ -230,7 +188,7 @@ func _input(event: InputEvent) -> void:
 func _gui_input(event: InputEvent) -> void:
 	# A click on the dimmed game around it closes the menu, as the button
 	# comes up (closed while it's down, the hero would punch).
-	if event is InputEventMouseButton:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if not event.pressed:
 			close(true)
 		accept_event()
@@ -294,6 +252,8 @@ func _refresh() -> void:
 	_set_toggle(_public, bool(Settings.get_value("online_public", true)))
 	_set_toggle(_sound, not GameAudio.is_muted())
 	_set_toggle(_invert, ThirdPersonCamera.look_y_sign() < 0.0)
+	_close_hint.text = "%s closes this menu" % InputBindings.binding_label(
+		&"options_menu", InputBindings.Source.KEYBOARD, true) if not _touch else ""
 
 
 func _refresh_sliders() -> void:
@@ -332,6 +292,7 @@ func _save_now() -> void:
 
 
 func _show_page(index: int) -> void:
+	_bindings.cancel_capture()
 	_page = index
 	for i in _pages.size():
 		_pages[i].visible = i == index
@@ -353,7 +314,8 @@ func _fit() -> void:
 	var width := minf(WIDTH, area.size.x)
 	var content := 0.0
 	for page in _pages:
-		content = maxf(content, page.get_combined_minimum_size().y)
+		if page != _bindings.get_parent():
+			content = maxf(content, page.get_combined_minimum_size().y)
 	_scroll.custom_minimum_size = Vector2(0.0, content)
 	_panel.custom_minimum_size = Vector2(width, 0.0)
 	var extra := _panel.get_combined_minimum_size().y - area.size.y
@@ -403,6 +365,7 @@ func _build() -> void:
 
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
 	column.add_child(_scroll)
 	var pages := VBoxContainer.new()
 	pages.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -418,11 +381,12 @@ func _build() -> void:
 	coop.text = "Co-op..."
 	coop.pressed.connect(_open_coop)
 	footer.add_child(coop)
-	var hint := _note("" if _touch else ("O or Esc closes this menu" if not Device.is_web() else "O closes this menu"))
-	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	footer.add_child(hint)
+	_close_hint = _note("")
+	_close_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_close_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_close_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_close_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	footer.add_child(_close_hint)
 	_resume = Button.new()
 	_resume.text = "Resume"
 	_resume.pressed.connect(close.bind(true))
@@ -531,7 +495,7 @@ func _sound_page() -> VBoxContainer:
 	_sound = _switch(func(on: bool) -> void:
 		if on == GameAudio.is_muted():
 			GameAudio.toggle_mute())
-	_row(page, "Sound" if _touch else "Sound (N)", _sound)
+	_row(page, "Sound", _sound)
 	return page
 
 
@@ -543,27 +507,18 @@ func _controls_page() -> VBoxContainer:
 	_row(page, "Look speed", slider.get_parent())
 	_invert = _switch(func(on: bool) -> void: Settings.set_value("invert_y", on))
 	_row(page, "Swap looking up and down", _invert)
-	var help := GridContainer.new()
-	help.columns = 2
-	help.add_theme_constant_override("h_separation", 16)
-	help.add_theme_constant_override("v_separation", 3)
-	var lines: Array[Array] = []
-	lines.assign(TOUCH_HELP if _touch else KEYS + (DESKTOP_KEYS if not Device.is_web() else []))
-	for line in lines:
-		var name := Label.new()
-		name.text = line[0]
-		name.add_theme_color_override("font_color", KEY_COLOR)
-		name.add_theme_font_size_override("font_size", 14)
-		help.add_child(name)
-		var what := Label.new()
-		what.text = line[1]
-		what.add_theme_font_size_override("font_size", 14)
-		what.add_theme_color_override("font_color", Color(1.0, 1.0, 1.0, 0.8))
-		help.add_child(what)
-	var heading := _note("TOUCH CONTROLS" if _touch else "KEYS")
-	page.add_child(heading)
-	page.add_child(help)
+	_bindings = ControlsBindingsPage.new()
+	_bindings.build(_touch)
+	_bindings.capture_started.connect(_show_capture_feedback)
+	page.add_child(_bindings)
 	return page
+
+
+func _show_capture_feedback(feedback: Control) -> void:
+	# The nested containers need a layout pass after the feedback row moves.
+	await get_tree().process_frame
+	if is_instance_valid(feedback) and feedback.is_visible_in_tree():
+		_scroll.ensure_control_visible(feedback)
 
 
 func _page_box() -> VBoxContainer:

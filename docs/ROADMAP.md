@@ -2346,14 +2346,31 @@ deployed); in a computer's browser the co-op menu links to it.
   shows it for the session) and "Join the public game automatically"
   (stored as `online_public`, default on, for co-op's automatic joining).
   Sound: Master, Effects and Ambience volumes (squared on the way to the
-  buses, so half way is -12 dB) and the sound switch (N). Controls: look
-  speed (the mouse's and the gamepad stick's, or the fingers' on touch
-  screens, 25-300%), swapping looking up and down, and what each key (or
-  touch button) does. It looks like the co-op menu and works with the
+  buses, so half way is -12 dB) and the sound switch. Controls: look speed
+  (mouse and gamepad stick, or fingers on touch screens, 25–300%), invert
+  vertical look, keyboard and gamepad remapping, and Hold or Toggle for
+  sprint, web swing, super jump charge, and flight. It looks like the
+  co-op menu and works with the
   mouse, keys (Tab or arrows, Enter or Space), gamepads and fingers; on
   phones its buttons are 44 px tall, it keeps clear of notches, and its
   page scrolls when the screen is too short. The panel keeps the height of
   its tallest page, so the tabs stay put.
+- **Input alternatives:** J and the arrow keys add keyboard attack and
+  camera look. Back opens Co-op on a standard gamepad. Selecting a binding
+  in Controls listens for the selected device, including a stick direction
+  or trigger on a gamepad. A conflict names the action that already uses
+  that input. Move that action first to free the binding. Each edit
+  replaces that device's defaults for the action. Reset controls restores
+  the original inputs and Hold/Toggle choices. Browser-reserved function
+  keys and shortcuts with modifiers are unavailable. Escape remains a
+  desktop Options shortcut, and F11 defaults to desktop full screen.
+  Mouse look and mouse buttons still work. Touch SPEED keeps its tap-on,
+  tap-off behavior. With Toggle charge, press Jump to start charging on
+  the ground and press again to jump. Ascending in flight still uses held
+  input. Latches clear when opening menus or losing focus. PlayerInput
+  produces HeroInput each physics tick. Loading tips and the debug overlay
+  read `InputBindings.binding_label(action, source)` for the current
+  bindings.
 - **Pausing:** in single player the game pauses while the menu is open
   (the city's sound goes on, so the sliders can be heard, and the stats
   keep counting); in co-op (any Net state but offline) it goes on, and a
@@ -2385,7 +2402,7 @@ deployed); in a computer's browser the co-op menu links to it.
   (`?quality=low` shows in the menu as "for this visit"); the menu's own
   changes are saved as usual. Keys: muted, volume_master, volume_effects,
   volume_ambience, quality, look_mouse, look_touch, invert_y, show_stats,
-  fullscreen (desktop), online_public.
+  fullscreen (desktop), online_public, input_bindings, input_modes.
 - **Tested:** `tests/options_test.tscn` (41 checks): settings saved and
   read back, the old mute switch moved in, "high" matching the scene, low
   and back to high while playing (everything above; at Times Square the far
@@ -2510,7 +2527,9 @@ deployed); in a computer's browser the co-op menu links to it.
   players far off cost a host's frames, physics and memory),
   `res://tests/audio_test.tscn`, `res://tests/options_test.tscn` (the
   options menu and the settings, with a settings file of its own),
-  `res://tests/address_test.tscn` (the Go to box: the projection against
+  `res://tests/input_bindings_test.tscn` (binding conflicts, action
+  dispatch, persistence and reset with its own settings file and no
+  tiles), `res://tests/address_test.tscn` (the Go to box: the projection against
   pyproj's, then the hero sent to the Empire State Building lands on its
   sidewalk facing it; `--online` tries the real searches too) and
   `res://tests/traffic_test.tscn` (75 s of
@@ -2526,7 +2545,8 @@ deployed); in a computer's browser the co-op menu links to it.
 - Launch options (URL or `-- --name=value` on desktop): `?cam=x,y,z,yaw,pitch`
   free camera, `?spawn=x,y,z,yaw` hero start, `?stats` the stats text
   (also on phones) and console stats, `?quality=low|medium|high`,
-  `?mute=1|0`, `?touch=1|0`, `?time=HH:MM`, `?peds=N`, `?gangs=N`, `?traffic=N`, `?trains=N` (0: none), `?demo` / `?demo=fight` / `?demo=city` / `?demo=new` scripted tours for videos,
+  `?mute=1|0`, `?touch=1|0` (force or suppress touch controls; saved
+  keyboard and gamepad bindings apply in either layout), `?time=HH:MM`, `?peds=N`, `?gangs=N`, `?traffic=N`, `?trains=N` (0: none), `?demo` / `?demo=fight` / `?demo=city` / `?demo=new` scripted tours for videos,
   `?host` / `?join=CODE` co-op (a private game), `?solo=1` play alone (no
   public game), `?public=1` join the public game even headless or from a
   script (headless Chrome), `?signal=wss://...` signaling server

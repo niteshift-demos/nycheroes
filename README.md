@@ -29,18 +29,20 @@ Windows and Mac versions are on the site's download page.
 | Action | Keyboard and mouse | Gamepad |
 |---|---|---|
 | Move | WASD | Left stick |
-| Look | Mouse | Right stick |
+| Look | Mouse or arrow keys | Right stick |
 | Jump (hold to charge) | Space | A |
 | Descend | C | B |
 | Sprint / super speed | Shift | L3 or left bumper |
 | Toggle flight | F | Y |
 | Web | E or right mouse | Right trigger |
-| Attack | Left mouse | X |
-| Co-op menu | M | |
-| Hero and options | O or Esc | |
+| Attack | J or left mouse | X |
+| Co-op menu | M | Back / View |
+| Hero and options | O (Esc also works on desktop) | Start / Menu |
 | Time of day | T | |
 
-Phones and tablets get touch controls.
+Options → Controls changes keyboard and gamepad bindings, and lets you
+choose Hold or Toggle for sprint, web swing, super jump charge, and flight.
+Changes are saved between visits. Phones and tablets also get touch controls.
 
 ## Running it locally
 
