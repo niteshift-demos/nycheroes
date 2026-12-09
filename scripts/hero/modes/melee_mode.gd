@@ -21,6 +21,9 @@ const COMBO := [
 @export var target_angle := 80.0
 ## With nobody in that direction, turn to any thug this close.
 @export var any_direction_range := 5.0
+## Punch damage and knockback times these (HeroProgress' punch upgrades).
+@export var damage_scale := 1.0
+@export var push_scale := 1.0
 
 ## Which punch of the combo is playing.
 var step := 0
@@ -72,8 +75,8 @@ func physics_update(delta: float) -> StringName:
 	if not _struck and _time >= punch.impact:
 		_struck = true
 		var forward := hero.forward()
-		var push: Vector3 = forward * punch.push + Vector3.UP * (punch.push * 0.4 if punch.launch else 1.5)
-		Combat.strike(hero.global_position + forward + Vector3.UP * 1.1, hit_radius, punch.damage, push, punch.launch)
+		var push: Vector3 = (forward * punch.push + Vector3.UP * (punch.push * 0.4 if punch.launch else 1.5)) * push_scale
+		Combat.strike(hero.global_position + forward + Vector3.UP * 1.1, hit_radius, punch.damage * damage_scale, push, punch.launch)
 	if _time >= punch.length:
 		if _queued and step < COMBO.size() - 1:
 			step += 1

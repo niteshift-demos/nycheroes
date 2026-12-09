@@ -94,6 +94,7 @@ func _ready() -> void:
 	add_child(quality)
 	quality.apply(time_of_day.sun, get_world_3d().environment, city, get_node("Crowd") as CrowdManager, encounters,
 		get_node_or_null("Traffic") as Traffic, get_node_or_null("Trains") as Trains, time_of_day)
+	_add_progression()
 	_add_options(quality)
 	_add_loading_screen()
 	_add_name_prompt()
@@ -196,6 +197,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		coop_panel.close()
 		_options.toggle(true)
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("powers_menu") and not coop_panel.is_typing() and not LaunchOptions.has("demo"):
+		coop_panel.close()
+		_options.toggle_page("Powers", true)
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("coop_menu") and not coop_panel.is_typing():
 		_options.close(false, false)
 		coop_panel.toggle()
@@ -234,7 +239,10 @@ func _plays_public() -> bool:
 
 func _start_demo() -> void:
 	player_input.process_mode = Node.PROCESS_MODE_DISABLED
-	hud.visible = false
+	hud.visible = LaunchOptions.get_string("demo") == "xp"  # (it shows the XP bar)
+	var debug_label := hud.get_node_or_null("DebugLabel") as Control
+	if debug_label:
+		debug_label.visible = false
 	var director := DemoDirector.new()
 	director.game = self
 	director.hero = hero
@@ -318,6 +326,19 @@ func _add_name_prompt() -> void:
 	if NamePrompt.needs_name() and not LaunchOptions.has("demo") and not LaunchOptions.has("cam") \
 			and not LaunchOptions.has("screenshot") and DisplayServer.get_name() != "headless":
 		_name_prompt.open()
+
+
+## XP and power upgrades (HeroProgress) with their HUD, under the menus.
+func _add_progression() -> void:
+	HeroProgress.add_action()
+	var progress := HeroProgress.attach(hero)
+	var xp_hud := XpHud.new()
+	xp_hud.progress = progress
+	xp_hud.game_hud = hud.get_node_or_null("GameHud") as GameHud
+	hud.add_child(xp_hud)
+	xp_hud.powers_requested.connect(func() -> void:
+		coop_panel.close()
+		_options.toggle_page("Powers"))
 
 
 ## The options menu, over the co-op menu in the HUD (only one shows at a time).

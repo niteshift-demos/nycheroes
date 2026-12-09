@@ -2,7 +2,8 @@ class_name DemoDirector
 extends Node
 ## Plays a scripted tour for recording videos: ?demo shows off the hero's
 ## powers, ?demo=fight a street fight, ?demo=city flies the free camera over
-## the city, ?demo=new over what's new lately. Drives the hero's input and the camera and captions each part.
+## the city, ?demo=new over what's new lately, ?demo=xp XP, levels and power
+## upgrades (with the HUD, on a settings file of its own). Drives the hero's input and the camera and captions each part.
 ## Prints "[demo] start" and "[demo] finished" so a recorder can follow, and
 ## "[demo] pause" / "[demo] resume" around waits for the city to load (a
 ## recorder can pause, so the video has no loading pop-in).
@@ -16,6 +17,12 @@ const SETTLE_TIME := 1.0
 ## City tour: after a jump, the camera holds still this long once every tile
 ## has loaded, before the shot rolls.
 const LOADED_SETTLE := 0.6
+## ?demo=xp: a narrow street high above Midtown for the stunt shot (world
+## meters), the XP it starts with (level 4, a fight from level 5), and the
+## settings file it uses instead of the player's.
+const CANYON_START := Vector3(395.0, 25.0, -320.0)
+const XP_DEMO_START_XP := 660
+const XP_DEMO_SETTINGS := "user://demo_settings.cfg"
 
 @export var game: Game
 @export var hero: Hero
@@ -41,6 +48,9 @@ var _caption: Label
 var _flight := {}
 var _holding := false
 var _loaded_time := 0.0
+## ?demo=xp: power points spent so far, and whether the second gang came.
+var _spent := 0
+var _second_gang := false
 
 
 func _ready() -> void:
@@ -90,6 +100,8 @@ func _ready() -> void:
 					[21.5, 21.5]),
 			_shot("", 0.5),
 		]
+	elif LaunchOptions.get_string("demo") == "xp":
+		_start_xp_demo()
 	elif LaunchOptions.get_string("demo") == "fight":
 		_yaw = _avenue_yaw
 		camera.yaw = _yaw
@@ -125,6 +137,8 @@ func _physics_process(delta: float) -> void:
 		_settle -= delta
 		if _settle <= 0.0:
 			print("[demo] start")
+			if OS.has_feature("movie"):  # (--write-movie: where to cut the loading off)
+				print("[demo] frame %d" % Engine.get_frames_drawn())
 			_begin(0)
 		return
 	if _index >= _shots.size():
@@ -143,6 +157,8 @@ func _physics_process(delta: float) -> void:
 		_begin(_index + 1)
 		if _index >= _shots.size():
 			print("[demo] finished")
+			if OS.has_feature("movie"):
+				get_tree().quit()  # (finishes the movie file)
 
 
 func _process(delta: float) -> void:
@@ -277,6 +293,66 @@ func _ram_camera(_t: float) -> void:
 func _aftermath_camera(t: float) -> void:
 	_yaw = _avenue_yaw + 2.6 * smoothstep(0.0, 3.0, t)
 	_pitch = -0.35
+
+
+# --- XP tour ---
+
+func _start_xp_demo() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS  # the Powers page pauses the game
+	_yaw = _avenue_yaw
+	camera.yaw = _yaw
+	# Not the player's own progress: a file of its own, started afresh.
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(XP_DEMO_SETTINGS))
+	Settings.use_file(XP_DEMO_SETTINGS)
+	HeroProgress.local.reload()
+	HeroProgress.local.award_xp(XP_DEMO_START_XP, "")
+	_shots = [
+		_shot("Earn XP: thugs, combos, stunts", 8.5, _xp_fight_input, _punch_camera, _spawn_gang_ahead.bind(9.0, 4)),
+		_shot("Spend power points on upgrades", 6.5, _spend_input, Callable(), _open_powers),
+		_shot("Big air pays XP", 11.5, _xp_jump_input, _jump_camera, _close_powers),
+		_shot("Fly between buildings for XP", 6.0, _xp_flight_input, _flight_camera, _to_canyon),
+		_shot("", 0.5),
+	]
+
+
+func _xp_fight_input(input: HeroInput, t: float) -> void:
+	_punch_input(input, t)
+	if t > 3.8 and not _second_gang:
+		_second_gang = true
+		_spawn_gang_ahead(9.0, 4)
+
+
+func _open_powers() -> void:
+	(game.hud.get_node("OptionsPanel") as OptionsPanel).toggle_page("Powers")
+
+
+func _close_powers() -> void:
+	(game.hud.get_node("OptionsPanel") as OptionsPanel).close()
+
+
+## One power point on each power, a second apart.
+func _spend_input(_input: HeroInput, t: float) -> void:
+	var tracks := [&"flight", &"jump", &"punch", &"swing"]
+	if _spent < tracks.size() and t > 1.0 + _spent * 1.1:
+		HeroProgress.local.upgrade(tracks[_spent])
+		_spent += 1
+
+
+func _xp_jump_input(input: HeroInput, t: float) -> void:
+	input.jump_held = t < 1.2
+
+
+func _to_canyon() -> void:
+	var across := Vector3(AVENUE.z, 0.0, -AVENUE.x)
+	game.place_hero(CANYON_START, atan2(-across.x, -across.z))
+	_yaw = atan2(-across.x, -across.z)
+
+
+func _xp_flight_input(input: HeroInput, t: float) -> void:
+	var across := Vector3(AVENUE.z, 0.0, -AVENUE.x)
+	input.aim = across
+	input.stick = Vector2(0.0, -1.0)
+	input.fly_toggle_pressed = not hero.frozen and hero.mode.name != &"Flight" and t < 3.0
 
 
 # --- Powers tour ---

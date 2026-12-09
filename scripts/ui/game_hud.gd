@@ -116,7 +116,7 @@ func _draw() -> void:
 		ids.resize(MAX_PLAYER_MARKERS)
 	for id: int in ids:
 		var other: Hero = players.remote_heroes[id]
-		_draw_marker(other.global_position + Vector3.UP * 2.6, Net.player_name(id).to_upper(),
+		_draw_marker(other.global_position + Vector3.UP * 2.6, Net.player_name(id).to_upper() + ("" if other.level <= 1 else "  LV %d" % other.level),
 			Net.player_color(id).lightened(0.35), PLAYER_NEAR_ENOUGH)
 
 

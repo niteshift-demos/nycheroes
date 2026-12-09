@@ -2398,6 +2398,84 @@ deployed); in a computer's browser the co-op menu links to it.
   moved in. Pointer lock can't be checked there (headless Chrome never
   grants it). The other tests pass as before.
 
+## Hero XP and power upgrades (done; added 2026-12-09)
+
+- **What it is:** the hero earns XP, levels up and spends a power point per
+  level on upgrades to four existing powers. `scripts/hero/hero_progress.gd`
+  (`HeroProgress`, a child of our Hero that Game adds through `attach`),
+  `scripts/ui/xp_hud.gd` (the bar, pop-ups, combo counter, level-up fanfare),
+  `scripts/ui/hero_powers_page.gd` (the options menu's Powers page),
+  `scripts/combat/level_up_burst.gd` (the gold rings and sparks).
+- **XP:** 25 for a thug taken down that our hero hit within 4 s (also when
+  the blow that dropped it was a co-op partner's: a shared fight pays both);
+  combo bonuses when a streak of thugs hit less than 2.5 s apart reaches 3
+  (+15), 5 (+25), 8 (+40) and 12 (+60, again every 4 hits); big air: 2 s or
+  more off the ground (not flying) pays 10 XP plus 8 a second more, at most
+  60, on landing; and "Between the buildings": 28 m/s or faster, not on the
+  ground, with a wall on each side at most 26 m apart and the nearer within
+  10 m, for 0.2 s, pays 12 XP plus a tenth of the speed, then not again
+  until that canyon has ended and 4 s have passed (flying up and down one
+  street can't be farmed). All numbers are constants at the top of
+  `HeroProgress`.
+- **Levels:** level 2 takes 120 XP, each level 40 more than the one before
+  (`xp_to_reach`: 280 for level 3, 480 for level 4, 720 for level 5, 2,520
+  for level 10); the top is level 25. Every level after the first gives one
+  point; each power takes 5 (20 points), so the last levels are spare.
+  Reset on the Powers page takes every point back for free.
+- **Upgrades** scale the modes' own numbers from the values they started with
+  (`apply_upgrades`), so no mode needs to know: flight speed +8% a level
+  (cruise and boost); super jump +7% power and leap and a charge 10% quicker;
+  punch power +25% damage and +10% knockback (`MeleeMode.damage_scale` and
+  `push_scale`: two upgrades make a 50-damage jab do 75, four drop a 100-health
+  thug in one blow); web swing +12% web length and half that much more top
+  speed.
+- **HUD:** the level and an XP bar above the health bar (top left under the
+  health bar on touch screens); "+25 XP  Thug down" pop-ups in the middle;
+  "COMBO x5" with the time left; on a level-up a gold flash, a "LEVEL UP!"
+  banner, the `powerup` sound and the burst at the hero's feet; and a pulsing
+  "SPEND n POWER POINTS · U" button (under Options; under the XP bar on touch
+  screens) while there are points to spend.
+- **Controls:** U (a gamepad's Back button) opens the options menu on the
+  Powers page, and closes it again; the Spend button does the same, with the
+  mouse or a finger; the menu's Powers tab does too (touch screens use the
+  gear). `powers_menu` is added in code like `options_menu`.
+- **Saving:** `Settings` key `hero_progress` = `{v, xp, up: {power: levels}}`,
+  written 1.5 s after XP changes, at once on a level or an upgrade, and when
+  the hero leaves the tree. Read back distrustingly: wrong types, unknown
+  powers, values out of range and more upgrades than the level has points for
+  are dropped.
+- **API for other mechanics:** `hero.award_xp(amount, reason)` (also
+  `HeroProgress.award_xp`) gives XP and shows the pop-up with the reason;
+  `Combat.hero_hit_thug(thug)` fires for every thug our hero hits, whatever
+  hit it (punches, dives, slams, rams, anything that goes through
+  `Combat.strike` or `Combat.shockwave`).
+- **Co-op:** only `Hero.level` is synced: `PlayerSync` appends it to the hero
+  state (14 items; 13 from older games is still accepted), shows it on a
+  copy's name tag and in the HUD's marker ("ALEX  LV 4"), and plays the
+  level-up burst on the copy when the level goes up (not for the level it
+  arrives with). Everything the upgrades do is movement and hits the others
+  already see. Each player's XP is their own, kept on their device.
+- **Test:** `res://tests/hero_xp_test.tscn` (45 checks in the real city: the
+  level curve, `award_xp`, what each upgrade changes, spending and resetting,
+  the Powers page and its menu tab, XP and combos from a real fight, air time,
+  the canyon stunt with walls and its non-cases, the level in the co-op state,
+  and saving, reading back and a damaged save), and
+  `res://tests/hero_xp_coop_test.tscn` (two processes over loopback: the level
+  crosses PlayerSync, shows on the name tag, and a level-up makes a burst on
+  the copy, but the level a player arrives with doesn't; no city needed). On a machine without tiles
+  under `data/tiles`, add `-- --tiles_url=http://localhost:8060/tiles/` with
+  the preview server running.
+- **Video:** `?demo=xp` (desktop: `godot --path . --write-movie xp.avi
+  --fixed-fps 30 -- --demo=xp --quality=low`) plays a 33 s tour with the HUD:
+  a fight that levels the hero up, spending four points, big air and the
+  canyon. It runs on its own settings file (`user://demo_settings.cfg`,
+  deleted at the start), never the player's, and with `--write-movie` it
+  prints `[demo] frame N` where the loading ends and quits when done.
+- **Not done:** XP isn't shared in co-op beyond the thug credit above (each
+  player's level and upgrades are their own, only the level is shown); the
+  stunts have no cap but their cooldowns; and the level-up fanfare is the
+  existing `powerup` clip, not a new sound.
+
 ## Constraints
 
 - **Browser first, WebGL 2.** Godot web builds use the Compatibility renderer;
@@ -2499,7 +2577,7 @@ deployed); in a computer's browser the co-op menu links to it.
   `TURN_KEY_ID` / `TURN_KEY_API_TOKEN` (for `wrangler dev`, in
   `tools/cloudflare/.dev.vars`, gitignored); $0.05/GB after 1,000 GB free.
 - Tests (headless): `godot --headless --path . res://tests/hero_moves_test.tscn`,
-  `res://tests/combat_test.tscn`, `res://tests/streaming_test.tscn`,
+  `res://tests/combat_test.tscn`, `res://tests/hero_xp_test.tscn` and `res://tests/hero_xp_coop_test.tscn` (XP and upgrades), `res://tests/streaming_test.tscn`,
   `res://tests/coop_test.tscn`, `res://tests/coop_migration_test.tscn`,
   `res://tests/coop_reconnect_test.tscn` and
   `res://tests/coop_public_test.tscn` (they run the signaling server, so
@@ -2526,7 +2604,7 @@ deployed); in a computer's browser the co-op menu links to it.
 - Launch options (URL or `-- --name=value` on desktop): `?cam=x,y,z,yaw,pitch`
   free camera, `?spawn=x,y,z,yaw` hero start, `?stats` the stats text
   (also on phones) and console stats, `?quality=low|medium|high`,
-  `?mute=1|0`, `?touch=1|0`, `?time=HH:MM`, `?peds=N`, `?gangs=N`, `?traffic=N`, `?trains=N` (0: none), `?demo` / `?demo=fight` / `?demo=city` / `?demo=new` scripted tours for videos,
+  `?mute=1|0`, `?touch=1|0`, `?time=HH:MM`, `?peds=N`, `?gangs=N`, `?traffic=N`, `?trains=N` (0: none), `?demo` / `?demo=fight` / `?demo=city` / `?demo=new` / `?demo=xp` scripted tours for videos,
   `?host` / `?join=CODE` co-op (a private game), `?solo=1` play alone (no
   public game), `?public=1` join the public game even headless or from a
   script (headless Chrome), `?signal=wss://...` signaling server

@@ -39,6 +39,8 @@ const CHARGING := 4
 const IN_WATER := 8
 ## Joining players appear this far to the side of the host's hero (meters).
 const JOIN_SPACING := 3.0
+## Items in a hero state (the last, our XP level, is new: 13 without it).
+const STATE_SIZE := 14
 
 ## Our hero.
 @export var hero: Hero
@@ -114,7 +116,8 @@ func _encode(source: Hero) -> Array:
 		| (CHARGING if on_foot.charging else 0) | (IN_WATER if source.is_in_water() else 0)
 	return [Time.get_ticks_msec(), source.world_position(), source.velocity, source.facing,
 		MODES.find(source.mode.name), flags, on_foot.charge, source.health, source.hurt_time,
-		melee.step, melee.punch_id, WorldOrigin.to_world(swing.anchor), WorldOrigin.to_world(swing.web_point)]
+		melee.step, melee.punch_id, WorldOrigin.to_world(swing.anchor), WorldOrigin.to_world(swing.web_point),
+		source.level]
 
 
 ## Moves a copy to where its player's hero was a moment ago.
@@ -147,6 +150,8 @@ func _follow(copy: Hero, snapshots: SnapshotBuffer) -> void:
 	var swing := copy.get_mode(&"Swing") as SwingMode
 	swing.anchor = WorldOrigin.to_local((older[11] as Vector3).lerp(newer[11], weight))
 	swing.web_point = WorldOrigin.to_local((older[12] as Vector3).lerp(newer[12], weight))
+	if latest.size() > STATE_SIZE - 1:  # (older games don't send the level)
+		_show_level(copy, clampi(latest[13], 1, HeroProgress.MAX_LEVEL))
 	if copy.remote_grounded and not was_grounded:
 		copy.landed.emit(fall_speed)
 
@@ -154,7 +159,7 @@ func _follow(copy: Hero, snapshots: SnapshotBuffer) -> void:
 @rpc("any_peer", "call_remote", "unreliable_ordered")
 func _hero_state(state: Array) -> void:
 	var snapshots: SnapshotBuffer = _snapshots.get(multiplayer.get_remote_sender_id())
-	if snapshots and state.size() == 13:
+	if snapshots and state.size() in [STATE_SIZE - 1, STATE_SIZE]:
 		snapshots.push(float(state[0]), state)
 
 
@@ -169,6 +174,7 @@ func _add_player(id: int) -> void:
 	var copy: Hero = HERO_SCENE.instantiate()
 	copy.remote_id = id
 	copy.frozen = true
+	copy.level = 0  # (not known yet: no burst for the level they arrive with)
 	copy.name = "Player%d" % id
 	add_child(copy)
 	copy.add_child(_name_tag(id))
@@ -198,6 +204,24 @@ func _on_net_state_changed() -> void:
 		for id: int in remote_heroes.keys():
 			_remove_player(id)
 	_appearance_cooldown = 0.0  # Send the saved costume after joining; names retain team colors.
+
+
+## A copy's player reached `level`: show it on the name tag, and the burst
+## when it went up.
+func _show_level(copy: Hero, level: int) -> void:
+	var before := copy.level
+	if level == before:
+		return
+	copy.level = level
+	_refresh_tag(copy)
+	if before > 0 and level > before:
+		LevelUpBurst.play(copy)
+
+
+func _refresh_tag(copy: Hero) -> void:
+	var tag := copy.get_node_or_null("NameTag") as Label3D
+	if tag:
+		tag.text = Net.player_name(copy.remote_id) + ("" if copy.level <= 1 else "  LV %d" % copy.level)
 
 
 func _name_tag(id: int) -> Label3D:
@@ -230,7 +254,7 @@ func _on_player_named(id: int) -> void:
 		return
 	var copy: Hero = remote_heroes.get(id)
 	if copy:
-		(copy.get_node("NameTag") as Label3D).text = Net.player_name(id)
+		_refresh_tag(copy)
 
 
 func _on_appearance_changed(key: String) -> void:

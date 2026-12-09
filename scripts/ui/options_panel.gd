@@ -2,11 +2,12 @@ class_name OptionsPanel
 extends Control
 ## The options menu: O opens and closes it (Esc too in the desktop builds;
 ## a gamepad's Start), and so do the gear button on touch screens and the
-## HUD's Options button. Four pages:
+## HUD's Options button. Five pages:
 ##   Hero      saved costume, hair, headgear and colors with a live preview
 ##   Game      going to an address, graphics quality (Auto, Low, Medium,
 ##             High), time of day, full screen, FPS and stats, joining the
 ##             public game automatically
+##   Powers    level, XP and the power upgrades (HeroPowersPage; U opens it)
 ##   Sound     Master, Effects and Ambience volumes, and the sound switch (N)
 ##   Controls  look speed (mouse, or fingers on touch screens), up and down
 ##             swapped, and what the keys (or touch buttons) do
@@ -38,7 +39,7 @@ const SAVE_DELAY := 0.4
 ## How often the open menu checks for changes made elsewhere (N, T, the
 ## browser leaving full screen).
 const REFRESH_INTERVAL := 0.25
-const PAGE_NAMES: Array[String] = ["Game", "Hero", "Sound", "Controls"]
+const PAGE_NAMES: Array[String] = ["Game", "Hero", "Powers", "Sound", "Controls"]
 const LEVEL_NAMES: Array[String] = ["Low", "Medium", "High"]
 const TIME_NAMES: Array[String] = ["Dawn", "Day", "Dusk", "Night"]
 const VOLUME_NAMES := {"volume_master": "Master volume", "volume_effects": "Effects", "volume_ambience": "Ambience"}
@@ -52,6 +53,7 @@ const KEYS: Array[Array] = [
 	["E, right mouse", "web swing (hold)"],
 	["M", "co-op"],
 	["O", "options (this menu)"],
+	["U", "powers: spend XP points on upgrades"],
 	["N", "sound off and on"],
 	["T", "time of day"],
 	["F1", "free camera (wheel: its speed)"],
@@ -69,6 +71,7 @@ const TOUCH_HELP: Array[Array] = [
 	["FLY", "fly; DOWN goes down"],
 	["SPEED", "super speed, on and off"],
 	["CO-OP", "play with friends"],
+	["SPEND (under the XP bar)", "spend power points, when you have some"],
 ]
 
 ## Set by Game.
@@ -160,6 +163,17 @@ func open(by_key := false) -> void:
 	if by_key:
 		_tabs[_page].grab_focus()
 	toggled.emit(true)
+
+
+## Opens the menu on a page ("Powers"), or closes it when that page is showing.
+func toggle_page(page_name: String, by_key := false) -> void:
+	var index := PAGE_NAMES.find(page_name)
+	if visible and _page == index:
+		close()
+		return
+	open(by_key)
+	if index >= 0:
+		_show_page(index)
 
 
 ## Closes the menu. `by_pointer`: with a click or tap, which may capture the
@@ -397,6 +411,8 @@ func _build() -> void:
 		var tab := _segment(PAGE_NAMES[i])
 		tab.button_group = tab_group
 		tab.custom_minimum_size.x = 0.0
+		if _touch:  # (five tabs have to fit a portrait phone)
+			tab.add_theme_font_size_override("font_size", 13)
 		tab.pressed.connect(_show_page.bind(i))
 		tab_row.add_child(tab)
 		_tabs.append(tab)
@@ -407,7 +423,7 @@ func _build() -> void:
 	var pages := VBoxContainer.new()
 	pages.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(pages)
-	for page in [_game_page(), HeroCustomizationPage.create(_touch), _sound_page(), _controls_page()]:
+	for page in [_game_page(), HeroCustomizationPage.create(_touch), HeroPowersPage.create(_touch), _sound_page(), _controls_page()]:
 		pages.add_child(page)
 		_pages.append(page)
 
@@ -672,8 +688,8 @@ func _theme() -> Theme:
 				box.border_color = Color(1.0, 1.0, 1.0, 0.6)
 				box.set_border_width_all(1)
 			box.set_corner_radius_all(5)
-			box.content_margin_left = 14.0
-			box.content_margin_right = 14.0
+			box.content_margin_left = 9.0 if _touch and type == "SegmentButton" else 14.0
+			box.content_margin_right = 9.0 if _touch and type == "SegmentButton" else 14.0
 			box.content_margin_top = 7.0
 			box.content_margin_bottom = 7.0
 			theme.set_stylebox(state, type, box)
