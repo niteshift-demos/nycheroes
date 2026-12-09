@@ -2,7 +2,8 @@ class_name CombatEffects
 extends Node3D
 ## Visual effects for fights: blood sprays, blood pools under bodies, and the
 ## shockwave ring and dust of a ground slam. Lives in the "floating" group so
-## effects stay put when the world origin shifts.
+## effects stay put when the world origin shifts. The blood is left out when
+## the player turned it off (Accessibility.blood).
 
 const MAX_POOLS := 40
 const BLOOD_POOL_SHADER := preload("res://shaders/blood_pool.gdshader")
@@ -28,10 +29,26 @@ func _ready() -> void:
 	_plane_mesh.size = Vector2.ONE
 	_pool_material = ShaderMaterial.new()
 	_pool_material.shader = BLOOD_POOL_SHADER
+	Settings.changed.connect(func(key: String) -> void:
+		if key == "blood" and not Accessibility.blood():
+			_clear_blood())
+
+
+## Takes away the blood showing now (the player turned it off).
+func _clear_blood() -> void:
+	for pool in _pools:
+		if is_instance_valid(pool):
+			pool.queue_free()
+	_pools.clear()
+	for child in get_children():
+		if child is CPUParticles3D and (child as CPUParticles3D).mesh == _drop_mesh:
+			child.queue_free()
 
 
 ## A spray of blood droplets from `at`, mostly along `direction`.
 func blood_burst(at: Vector3, direction: Vector3, amount := 1.0) -> void:
+	if not Accessibility.blood():
+		return
 	var spray := _burst(_drop_mesh, at, int(14 * amount) + 6, 0.9)
 	spray.direction = direction if direction.length_squared() > 0.01 else Vector3.UP
 	spray.spread = 40.0
@@ -44,6 +61,8 @@ func blood_burst(at: Vector3, direction: Vector3, amount := 1.0) -> void:
 
 ## A pool of blood spreading on the ground below `at`.
 func blood_pool(at: Vector3, size := 1.6) -> void:
+	if not Accessibility.blood():
+		return
 	var ground: Variant = _ground_below(at)
 	if ground == null:
 		return
