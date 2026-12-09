@@ -8,7 +8,8 @@ extends Node
 ##   Building's middle) and Go close the menu and take the hero there; once
 ##   the streets have loaded it stands on a sidewalk beside the building,
 ##   facing it, and can move. Somewhere off the map (Albany) keeps the menu
-##   open and says so.
+##   open with an error. G opens and focuses Go to, editing clears errors,
+##   and arrival puts the destination on the gameplay HUD.
 ## - With --online, the real searches: an address and a ZIP code.
 ## Uses a settings file of its own, not the player's.
 ## Run: godot --headless --path . res://tests/address_test.tscn -- --solo=1 [--tiles=DIR] [--online]
@@ -94,28 +95,49 @@ func _check_parsing() -> void:
 	search.search("  40.7484, -73.9857 ")
 	_check(got.size() == 1 and (got[0][0] as Vector3).distance_to(Geo.to_world(40.7484, -73.9857)) < 0.01,
 		"a typed latitude and longitude is found at once")
+	search.search("40.755 -73.980")
+	_check(got.size() == 2 and (got[1][0] as Vector3).distance_to(Geo.to_world(40.755, -73.980)) < 0.01,
+		"coordinates separated by a space also resolve synchronously")
 	search.queue_free()
 
 
 func _check_menu() -> void:
 	_options.open()
 	_check(_options._address.is_visible_in_tree() and _options._page == 0, "the Go to box is on the Game page, shown first")
+	_options._show_page(1)
+	_options.close()
+	await _press_key(KEY_G)
+	_check(_options.visible and _options._page == 0 and _options._address.is_editing(),
+		"G reopens Options on Game and starts editing the address")
+	await _press_key(KEY_ESCAPE)
+	_check(not _options.visible, "a single Escape closes Go to while the address is focused")
+	await _press_key(KEY_G)
 	# Off the map: Albany.
 	_options._address.text = "42.6526, -73.7562"
 	_options._address_go.pressed.emit()
-	_check(_options.visible and _options._address_note.text.contains("isn't on the city's map"),
+	_check(_options.visible and _options._address_note.text.begins_with("Error: ")
+		and _options._address_note.text.contains("isn't on the city's map") and _options._address.is_editing(),
 		"somewhere off the map keeps the menu open and says so (%s)" % _options._address_note.text)
+	_check(_options._address.accessibility_description == _options._address_note.text,
+		"the address field describes the current error to assistive technology")
 	var chosen: Array = []
-	_options.place_chosen.connect(func(at: Vector3) -> void: chosen.append(at), CONNECT_ONE_SHOT)
+	_options.place_chosen.connect(func(at: Vector3, label: String) -> void: chosen.append([at, label]), CONNECT_ONE_SHOT)
 	_options._address.text = EMPIRE_STATE
+	_options._address.text_changed.emit(EMPIRE_STATE)
+	_check(_options._address_note.text == OptionsPanel.ADDRESS_HINT, "editing an invalid query restores the hint")
 	_options._address.text_submitted.emit(_options._address.text)  # (Enter)
-	_check(not _options.visible and chosen.size() == 1, "Enter in the box closes the menu and goes there")
+	_check(not _options.visible and chosen.size() == 1 and chosen[0][1] == EMPIRE_STATE,
+		"Enter in the box closes the menu and carries the destination label")
 	_check(_hero.frozen, "the hero waits over the address while its streets load")
+	var game_hud := _world.get_node("HUD/GameHud") as GameHud
+	var confirmation := "Arrived at %s" % EMPIRE_STATE
+	_check(not game_hud.current_notices().has(confirmation), "the arrival notice waits for the streets")
 	var address := Geo.to_world(40.748441, -73.985656)
 	var started := Time.get_ticks_msec()
 	while _hero.frozen and Time.get_ticks_msec() - started < MAX_LOAD_WAIT * 1000.0:
 		await _wait(0.25)
 	await _wait(0.5)
+	_check(game_hud.current_notices().has(confirmation), "gameplay confirms arrival by name")
 	var at := _hero.world_position()
 	var away := Vector2(at.x - address.x, at.z - address.z)
 	var looking := _hero.forward()
@@ -128,10 +150,20 @@ func _check_menu() -> void:
 	_check(_hero.is_on_floor() or absf(_hero.velocity.y) < 1.0, "standing on the sidewalk, not falling")
 
 
+func _press_key(keycode: Key) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = keycode
+		event.physical_keycode = keycode
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await _wait(0.05)
+
+
 func _check_online() -> void:
 	var search := AddressSearch.new()
 	add_child(search)
-	for case: Array in [["350 5th Ave, Manhattan", Geo.to_world(40.748441, -73.985656), 50.0],
+	for case: Array in [["350 5th Ave", Geo.to_world(40.748441, -73.985656), 50.0],
 			["10013", Geo.to_world(40.7192535, -74.00228), 800.0]]:
 		var got: Array = []
 		search.found.connect(func(at: Vector3, label: String) -> void: got.append([at, label]), CONNECT_ONE_SHOT)
