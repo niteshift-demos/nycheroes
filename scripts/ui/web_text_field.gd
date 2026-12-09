@@ -24,7 +24,7 @@ const SETUP_JS := """
 		+ '-webkit-user-select:text;user-select:text;touch-action:manipulation';
 	document.body.appendChild(el);
 	var api = { el: el, onInput: null, onEnter: null, upper: true };
-	api.show = function (x, y, w, h, fontSize, value, placeholder, maxLength, upper) {
+	api.show = function (x, y, w, h, fontSize, value, placeholder, maxLength, upper, name, clip) {
 		api.upper = upper !== false;
 		el.style.textTransform = api.upper ? 'uppercase' : 'none';
 		el.setAttribute('autocapitalize', api.upper ? 'characters' : 'words');
@@ -33,7 +33,9 @@ const SETUP_JS := """
 		el.style.width = w + 'px';
 		el.style.height = h + 'px';
 		el.style.fontSize = fontSize + 'px';
+		el.style.clipPath = clip;
 		el.placeholder = placeholder;
+		el.setAttribute('aria-label', name || placeholder);
 		el.maxLength = maxLength;
 		if (el.style.display === 'none') el.value = value;
 		el.style.display = 'block';
@@ -51,7 +53,7 @@ const SETUP_JS := """
 		if (api.onInput) api.onInput(el.value);
 	});
 	el.addEventListener('keydown', function (e) {
-		if (e.key !== 'Enter') return;
+		if (e.key !== 'Enter' || e.isComposing) return;
 		e.preventDefault();
 		el.blur();
 		if (api.onEnter) api.onEnter(el.value);
@@ -66,14 +68,17 @@ const SETUP_JS := """
 """
 
 var line_edit: LineEdit
+## The scroll viewport, when the LineEdit is inside one. The browser input
+## sits above the canvas and otherwise ignores Godot's clipping.
+var clip_to: Control
 ## Whether what's typed goes in capitals (room codes do; names don't).
 var capitals := true
 
 var _api: JavaScriptObject
 var _input_callback: JavaScriptObject
 var _enter_callback: JavaScriptObject
-var _shown := false
 var _shown_rect := Rect2()
+var _shown_clip := ""
 
 static var _owner: WebTextField  # the one showing in the box
 
@@ -86,28 +91,34 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	if _api and _owner == self:
-		_owner = null
-		_api.hide()
+	_hide()
 
 
 func _process(_delta: float) -> void:
 	if not line_edit.is_visible_in_tree():
-		if _shown:
-			_shown = false
-			if _owner == self:  # (unless another shows in it now)
-				_owner = null
-				_api.hide()
+		_hide()
 		return
 	# The LineEdit's box in CSS pixels: UI units, then screen pixels, then CSS.
-	var to_screen := get_viewport().get_final_transform() * line_edit.get_global_transform_with_canvas()
+	var viewport_transform := get_viewport().get_final_transform()
+	var to_screen := viewport_transform * line_edit.get_global_transform_with_canvas()
 	var rect := to_screen * Rect2(Vector2.ZERO, line_edit.size)
 	var ratio := Device.pixel_ratio()
+	var clip := ""
+	if clip_to:
+		var viewport_rect := (viewport_transform * clip_to.get_global_transform_with_canvas()
+			* Rect2(Vector2.ZERO, clip_to.size))
+		var visible_rect := rect.intersection(viewport_rect)
+		if not visible_rect.has_area():
+			_hide()
+			return
+		clip = "inset(%fpx %fpx %fpx %fpx)" % [
+			(visible_rect.position.y - rect.position.y) / ratio, (rect.end.x - visible_rect.end.x) / ratio,
+			(rect.end.y - visible_rect.end.y) / ratio, (visible_rect.position.x - rect.position.x) / ratio]
 	rect = Rect2(rect.position / ratio, rect.size / ratio)
-	if _shown and _owner == self and rect.is_equal_approx(_shown_rect):
+	if _owner == self and rect.is_equal_approx(_shown_rect) and clip == _shown_clip:
 		return
-	_shown = true
 	_shown_rect = rect
+	_shown_clip = clip
 	# (The box is shared: what's typed in it is this one's while it shows.)
 	_owner = self
 	_api.onInput = _input_callback
@@ -115,12 +126,19 @@ func _process(_delta: float) -> void:
 	# 16 px or more, or iPhones zoom the page in on the box.
 	var font_size := maxf(16.0, line_edit.get_theme_font_size("font_size") * to_screen.get_scale().y / ratio)
 	_api.show(rect.position.x, rect.position.y, rect.size.x, rect.size.y, font_size,
-		line_edit.text, line_edit.placeholder_text, line_edit.max_length, capitals)
+		line_edit.text, line_edit.placeholder_text, line_edit.max_length, capitals, line_edit.accessibility_name, clip)
+
+
+func _hide() -> void:
+	if _owner == self:
+		_owner = null
+		_api.hide()
 
 
 func _on_input(args: Array) -> void:
 	line_edit.text = str(args[0])
 	line_edit.caret_column = line_edit.text.length()
+	line_edit.text_changed.emit(line_edit.text)
 
 
 func _on_enter(args: Array) -> void:

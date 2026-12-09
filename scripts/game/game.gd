@@ -67,6 +67,8 @@ var _drop_to_ground := false
 var _drop_tries := 0
 ## travel_to's address, until the hero has stepped onto the street by it.
 var _arrival := Vector3.INF
+## Kept until the hero can move again, including the drop where there's no sidewalk.
+var _arrival_label := ""
 var _touch_controls: TouchControls
 var _options: OptionsPanel
 var _name_prompt: NamePrompt
@@ -132,6 +134,11 @@ func _physics_process(_delta: float) -> void:
 			hero.global_position.y = ground + 0.05
 		_drop_to_ground = false
 	hero.frozen = false
+	if not _arrival_label.is_empty():
+		var game_hud := hud.get_node_or_null("GameHud") as GameHud
+		if game_hud:
+			game_hud.notify("Arrived at %s" % _arrival_label)
+		_arrival_label = ""
 
 
 ## Moves our hero to a world position (the host does this when we join) and
@@ -147,15 +154,17 @@ func place_hero(world_position: Vector3, facing: float, drop := false) -> void:
 	_drop_to_ground = drop
 	_drop_tries = 0
 	_arrival = Vector3.INF
+	_arrival_label = ""
 
 
 ## Takes our hero to an address (a world position on the map, any height):
 ## held over it until the streets there have loaded, then onto the nearest
 ## sidewalk, facing it (addresses mostly lie inside their buildings), or
 ## dropped onto whatever is there if no sidewalk is near.
-func travel_to(world_position: Vector3) -> void:
+func travel_to(world_position: Vector3, label := "") -> void:
 	place_hero(Vector3(world_position.x, ARRIVAL_HEIGHT, world_position.z), hero.facing, true)
 	_arrival = world_position
+	_arrival_label = label
 
 
 func _step_onto_street(address: Vector3) -> void:
@@ -192,7 +201,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		return  # (menus would open under the loading screen)
 	if _options.is_typing():
 		return
-	if event.is_action_pressed("options_menu") and not coop_panel.is_typing() and not LaunchOptions.has("demo"):
+	if (event.is_action_pressed("go_to") and not coop_panel.is_typing()
+			and not _name_prompt.visible and not LaunchOptions.has("demo")):
+		coop_panel.close()
+		_options.open_go_to()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("options_menu") and not coop_panel.is_typing() and not LaunchOptions.has("demo"):
 		coop_panel.close()
 		_options.toggle(true)
 		get_viewport().set_input_as_handled()

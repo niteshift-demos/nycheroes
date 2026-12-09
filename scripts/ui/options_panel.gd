@@ -26,13 +26,14 @@ extends Control
 ## is too short to show all of it.
 
 signal toggled(open: bool)
-## The Go to box found a place on the map (world position, y 0); the menu
-## has closed. Game takes the hero there (Game.travel_to).
-signal place_chosen(world_position: Vector3)
+## The menu closed after finding a place on the map. Game takes the hero
+## there (Game.travel_to) and shows the destination name on arrival.
+signal place_chosen(world_position: Vector3, label: String)
 
 const WIDTH := 690.0
 const NOTE_COLOR := Color(1.0, 1.0, 1.0, 0.55)
 const KEY_COLOR := Color(1.0, 0.9, 0.6)
+const ADDRESS_HINT := "Try 350 5th Ave, a place name, a ZIP code or coordinates like 40.7484, -73.9857."
 ## A slider saves its setting once it has stood still this long (s).
 const SAVE_DELAY := 0.4
 ## How often the open menu checks for changes made elsewhere (N, T, the
@@ -51,6 +52,7 @@ const KEYS: Array[Array] = [
 	["F", "fly; Space and C go up and down"],
 	["E, right mouse", "web swing (hold)"],
 	["M", "co-op"],
+	["G", "go to an address or place"],
 	["O", "options (this menu)"],
 	["N", "sound off and on"],
 	["T", "time of day"],
@@ -136,7 +138,7 @@ func _ready() -> void:
 	visible = false
 	_search = AddressSearch.new()
 	_search.found.connect(_on_place_found)
-	_search.failed.connect(_show_address_note)
+	_search.failed.connect(_show_address_error)
 	add_child(_search)
 	_build()
 	resized.connect(_fit)
@@ -162,11 +164,20 @@ func open(by_key := false) -> void:
 	toggled.emit(true)
 
 
+## The Go to shortcut goes straight to the field, even from another tab.
+func open_go_to() -> void:
+	open()
+	_show_page(0)
+	_address.edit()
+	_address.select_all()
+
+
 ## Closes the menu. `by_pointer`: with a click or tap, which may capture the
 ## mouse again in the browser too.
 func close(by_pointer := false, recapture := true) -> void:
 	if not visible:
 		return
+	_reset_address()
 	visible = false
 	_save_now()
 	get_viewport().gui_release_focus()
@@ -178,7 +189,7 @@ func close(by_pointer := false, recapture := true) -> void:
 
 ## True while typing in the Go to box, so its keys aren't game controls.
 func is_typing() -> bool:
-	return visible and get_viewport().gui_get_focus_owner() is LineEdit
+	return visible and _address.is_editing()
 
 
 func toggle(by_key := false) -> void:
@@ -193,6 +204,8 @@ func toggle(by_key := false) -> void:
 func use_touch_layout() -> void:
 	if _touch:
 		return
+	_reset_address()
+	var query := _address.text
 	_touch = true
 	for child in get_children():
 		if child != _search:
@@ -203,6 +216,7 @@ func use_touch_layout() -> void:
 	_time_buttons.clear()
 	_sliders.clear()
 	_build()
+	_address.text = query
 	if visible:
 		_refresh()
 		_refresh_sliders()
@@ -216,6 +230,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"coop_menu"):
 		_open_coop()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"go_to"):
+		open_go_to()
 		get_viewport().set_input_as_handled()
 
 
@@ -332,6 +349,8 @@ func _save_now() -> void:
 
 
 func _show_page(index: int) -> void:
+	if _page == 0 and index != 0:
+		_reset_address()
 	_page = index
 	for i in _pages.size():
 		_pages[i].visible = i == index
@@ -438,9 +457,13 @@ func _game_page() -> VBoxContainer:
 	var go_to := HBoxContainer.new()
 	go_to.add_theme_constant_override("separation", 8)
 	_address = LineEdit.new()
-	_address.placeholder_text = "Address, place or ZIP code"
+	_address.placeholder_text = "Address, place, ZIP or coordinates"
+	_address.accessibility_name = "Go to"
 	_address.max_length = 120
+	_address.keep_editing_on_text_submit = true
+	_address.virtual_keyboard_enabled = not (_touch and Device.is_web())
 	_address.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_address.text_changed.connect(func(_text: String) -> void: _reset_address())
 	_address.text_submitted.connect(func(_text: String) -> void: _go_to_address())
 	go_to.add_child(_address)
 	_address_go = Button.new()
@@ -455,9 +478,10 @@ func _game_page() -> VBoxContainer:
 			var field := WebTextField.new()
 			field.line_edit = _address
 			field.capitals = false
+			field.clip_to = _scroll
 			go_to.add_child(field)
 	_row(page, "Go to", go_to)
-	_address_note = _note("A street address in the five boroughs, like 350 5th Ave, Manhattan.")
+	_address_note = _note(ADDRESS_HINT)
 	_address_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	page.add_child(_address_note)
 	var levels := HBoxContainer.new()
@@ -502,23 +526,33 @@ func _game_page() -> VBoxContainer:
 
 
 func _go_to_address() -> void:
+	if _address_go.disabled:
+		return
 	_show_address_note("Looking it up...")
 	_address_go.disabled = true
 	_search.search(_address.text)
 
 
 func _on_place_found(world_position: Vector3, label: String) -> void:
-	_address_go.disabled = false
 	if city and not city.covers(world_position):
-		_show_address_note("%s isn't on the city's map." % label)
+		_show_address_error("%s isn't on the city's map." % label)
 		return
-	_show_address_note("Went to %s." % label)
 	close()
-	place_chosen.emit(world_position)
+	place_chosen.emit(world_position, label)
 
 
-func _show_address_note(text: String) -> void:
+func _reset_address() -> void:
+	_search.cancel()
+	_show_address_note(ADDRESS_HINT)
+
+
+func _show_address_error(message: String) -> void:
+	_show_address_note("Error: " + message, CoopPanel.ERROR_COLOR)
+
+
+func _show_address_note(text: String, color := NOTE_COLOR) -> void:
 	_address_go.disabled = false
+	_address_note.add_theme_color_override("font_color", color)
 	_address_note.text = text
 
 

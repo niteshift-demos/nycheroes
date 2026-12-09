@@ -2330,15 +2330,23 @@ deployed); in a computer's browser the co-op menu links to it.
   the desktop builds; in the browser, after O, the next click on the game
   does. One menu at a time: M swaps it for the co-op menu, and so does its
   "Co-op..." button; O swaps back; Esc closes the co-op menu. The HUD's help
-  line says "O options". `scripts/ui/options_panel.gd`, made by Game.
+  line says "O options". G opens the Game page and focuses its Go to box
+  directly. The loading tips point keyboard players to G and touch players
+  to Go to under the gear. `scripts/ui/options_panel.gd`, made by Game.
 - **Pages:** Game: "Go to", a box for a street address, a place's name, a
   ZIP code or a latitude and longitude: Go (or Enter) looks it up (NYC
   Planning Labs GeoSearch for addresses and places, OpenStreetMap's
-  Nominatim for ZIP codes; `scripts/util/address_search.gd`), projects it
-  the way the tiles are built (`scripts/util/geo.gd`), closes the menu and
-  holds the hero 60 m over it while the streets load, then sets it on the
-  nearest sidewalk facing the address (Game.travel_to); somewhere off the
-  map keeps the menu open and says so. Then graphics quality (Auto, Low, Medium, High; a note says
+  Nominatim for ZIP codes; `scripts/util/address_search.gd`). Web searches
+  use browser fetch so the timeout covers the network and response body
+  independently of the game's frame rate. Editing, leaving Game or closing
+  Options cancels any pending lookup. The destination is projected the way
+  the tiles are built (`scripts/util/geo.gd`). The menu closes and the hero
+  waits 60 m above the destination until the streets load, then appears
+  on the nearest sidewalk facing the address (Game.travel_to). The HUD
+  shows "Arrived at …" when control returns. Errors keep the menu open and
+  start with "Error:", and editing restores the format hint. On touch
+  browsers the native address input is clipped to the scroll area.
+  Then graphics quality (Auto, Low, Medium, High; a note says
   what Auto is on this device), time of day (dawn, day, dusk, night, as T
   steps through them; at once while paused), full screen (desktop, and
   browsers that can: not iPhones), "Show FPS and stats" (the debug text: on
@@ -2510,9 +2518,10 @@ deployed); in a computer's browser the co-op menu links to it.
   players far off cost a host's frames, physics and memory),
   `res://tests/audio_test.tscn`, `res://tests/options_test.tscn` (the
   options menu and the settings, with a settings file of its own),
-  `res://tests/address_test.tscn` (the Go to box: the projection against
-  pyproj's, then the hero sent to the Empire State Building lands on its
-  sidewalk facing it; `--online` tries the real searches too) and
+  `res://tests/address_test.tscn` (projection against pyproj's, G and
+  address focus, error reset, and the hero arriving on the Empire State
+  Building's sidewalk with a HUD confirmation; `--online` tries the real
+  address and ZIP searches too) and
   `res://tests/traffic_test.tscn` (75 s of
   midtown traffic: no red light run, no overlaps, cars stop for the hero,
   and leave with their tiles) and `res://tests/trains_test.tscn` (the 7 at
@@ -2526,7 +2535,9 @@ deployed); in a computer's browser the co-op menu links to it.
 - Launch options (URL or `-- --name=value` on desktop): `?cam=x,y,z,yaw,pitch`
   free camera, `?spawn=x,y,z,yaw` hero start, `?stats` the stats text
   (also on phones) and console stats, `?quality=low|medium|high`,
-  `?mute=1|0`, `?touch=1|0`, `?time=HH:MM`, `?peds=N`, `?gangs=N`, `?traffic=N`, `?trains=N` (0: none), `?demo` / `?demo=fight` / `?demo=city` / `?demo=new` scripted tours for videos,
+  `?mute=1|0`, `?touch=1|0` (force the touch or keyboard UI, including
+  the Go to field), `?time=HH:MM`, `?peds=N`, `?gangs=N`, `?traffic=N`,
+  `?trains=N` (0: none), `?demo` / `?demo=fight` / `?demo=city` / `?demo=new` scripted tours for videos,
   `?host` / `?join=CODE` co-op (a private game), `?solo=1` play alone (no
   public game), `?public=1` join the public game even headless or from a
   script (headless Chrome), `?signal=wss://...` signaling server

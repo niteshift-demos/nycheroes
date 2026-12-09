@@ -14,26 +14,69 @@ signal failed(message: String)
 const GEOSEARCH_URL := "https://geosearch.planninglabs.nyc/v2/search?size=1&text="
 const NOMINATIM_URL := "https://nominatim.openstreetmap.org/search?country=us&format=jsonv2&limit=1&postalcode="
 const TIMEOUT := 10.0
+## HTTPRequest needs several rendered frames to finish a web response, so
+## its timer can expire even after the browser has downloaded the body.
+## Time the fetch itself and let the browser handle response decompression.
+const WEB_LOOKUP := """
+window.nycAddressLookup = {
+	start(url, timeoutMs, complete) {
+		const controller = new AbortController();
+		const timer = setTimeout(() => controller.abort(), timeoutMs);
+		let canceled = false;
+		fetch(url, { signal: controller.signal })
+			.then(async response => [response.status, response.ok ? await response.text() : ''])
+			.catch(() => [0, ''])
+			.then(([status, body]) => {
+				clearTimeout(timer);
+				if (!canceled) complete(status, body);
+			});
+		return {
+			cancel() {
+				canceled = true;
+				clearTimeout(timer);
+				controller.abort();
+			}
+		};
+	}
+};
+"""
 
 var _request: HTTPRequest
+var _web_lookup: JavaScriptObject
+var _web_request: JavaScriptObject
+var _web_completed: JavaScriptObject
 var _zip := false
 var _lat_lon := RegEx.create_from_string("^\\s*(-?\\d+(?:\\.\\d+)?)\\s*,\\s*(-?\\d+(?:\\.\\d+)?)\\s*$")
 var _zip_code := RegEx.create_from_string("^\\s*(\\d{5})(?:-\\d{4})?\\s*$")
 
 
 func _ready() -> void:
+	if Device.is_web():
+		JavaScriptBridge.eval(WEB_LOOKUP, true)
+		_web_lookup = JavaScriptBridge.get_interface("nycAddressLookup")
+		_web_completed = JavaScriptBridge.create_callback(_on_web_completed)
+		return
 	_request = HTTPRequest.new()
 	_request.timeout = TIMEOUT
 	_request.request_completed.connect(_on_completed)
 	add_child(_request)
 
 
-func is_busy() -> bool:
-	return _request.get_http_client_status() != HTTPClient.STATUS_DISCONNECTED
+func _exit_tree() -> void:
+	cancel()
+
+
+## Discards the pending result when the player edits or leaves the form.
+func cancel() -> void:
+	if _web_request:
+		_web_request.cancel()
+		_web_request = null
+	if _request:
+		_request.cancel_request()
 
 
 func search(text: String) -> void:
-	_request.cancel_request()
+	cancel()
 	text = text.strip_edges()
 	if text.is_empty():
 		failed.emit("Type an address first.")
@@ -45,17 +88,40 @@ func search(text: String) -> void:
 	var zip := _zip_code.search(text)
 	_zip = zip != null
 	var url := NOMINATIM_URL + zip.get_string(1) if _zip else GEOSEARCH_URL + text.uri_encode()
-	# (Nominatim asks to be told who's asking; browsers send the page instead.)
-	var headers := PackedStringArray() if Device.is_web() else PackedStringArray(["User-Agent: NYCHeroes (https://nycheroes.party)"])
+	if Device.is_web():
+		if _web_lookup:
+			_web_request = _web_lookup.start(url, TIMEOUT * 1000.0, _web_completed)
+		else:
+			_lookup_failed("browser interface unavailable")
+		return
+	# Nominatim asks to be told who's asking. The browser sends the page's referrer.
+	var headers := PackedStringArray(["User-Agent: NYCHeroes (https://nycheroes.party)"])
 	if _request.request(url, headers) != OK:
 		failed.emit("Couldn't look that up.")
 
 
 func _on_completed(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
-		failed.emit("Couldn't reach the address search. Online?")
+		_lookup_failed("result %d, HTTP %d" % [result, code])
 		return
-	var text := body.get_string_from_utf8()
+	_read_match(body.get_string_from_utf8())
+
+
+func _on_web_completed(args: Array) -> void:
+	_web_request = null
+	var code := int(args[0])
+	if code != 200:
+		_lookup_failed("browser fetch, HTTP %d" % code)
+		return
+	_read_match(str(args[1]))
+
+
+func _lookup_failed(details: String) -> void:
+	push_warning("Address lookup failed (%s)." % details)
+	failed.emit("Couldn't reach address search. Try again.")
+
+
+func _read_match(text: String) -> void:
 	var place := parse_nominatim(text) if _zip else parse_geosearch(text)
 	if place.is_empty():
 		failed.emit("Couldn't find that in New York City.")

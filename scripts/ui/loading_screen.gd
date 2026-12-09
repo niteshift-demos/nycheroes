@@ -22,12 +22,14 @@ const TIPS: Array[String] = [
 	"M: play with everyone online, alone, or with friends.",
 	"T steps the time of day on.",
 	"O opens the options: graphics, sound, controls.",
+	"G opens Go to. Enter an address or place to travel there.",
 ]
 const TOUCH_TIPS: Array[String] = [
 	"The right side of the screen looks around.",
 	"Hold jump to charge a super jump.",
 	"The co-op button: play with everyone online, alone, or with friends.",
 	"The gear opens the options: graphics, sound, controls.",
+	"Tap the gear, then Go to, to travel to an address or place.",
 ]
 const TIP_TIME := 5.0
 
