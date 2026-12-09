@@ -19,7 +19,7 @@ Windows and Mac versions are on the site's download page.
   obeys signals, subway trains on the elevated lines, day and night, and a
   city soundscape.
 - **The hero:** running, super speed, charged super jumps, flight, web
-  swinging, swimming, punch combos, dive attacks and landing slams; a
+  swinging, swimming, punch combos, dive attacks, landing slams and an aimed energy beam; a
   customizable look and outfit.
 - **Co-op:** one big public game by default, or a private game with a code.
   Peers connect over WebRTC (relayed through TURN when they must).
@@ -36,11 +36,12 @@ Windows and Mac versions are on the site's download page.
 | Toggle flight | F | Y |
 | Web | E or right mouse | Right trigger |
 | Attack | Left mouse | X |
+| Energy beam (hold to fire) | Q | Left trigger |
 | Co-op menu | M | |
 | Hero and options | O or Esc | |
 | Time of day | T | |
 
-Phones and tablets get touch controls.
+On phones and tablets, hold and drag **Beam** to fire and aim.
 
 ## Running it locally
 

@@ -54,6 +54,22 @@ peer can drive one later. Nearby tiles get collision.
   thugs ragdoll, bleed, and stay on the street while you're nearby.
 - Hero health, knockouts, and a HUD with a marker to the nearest thug.
 
+### Energy beam
+
+Hold Q, the gamepad's left trigger, or the Beam touch button to fire an
+eye beam along the crosshair while on foot or in flight. Drag the touch
+button to aim. The beam hits the first thing in its path up to 42 m away.
+Successive hits stagger and push thugs back. Solid city surfaces stop the
+beam and briefly show a scorch mark. A full meter lasts 2.5 seconds. Energy
+starts to recover after 0.65 seconds without firing. After emptying the
+meter, release the control and wait for at least a quarter charge to fire
+again.
+
+Nearby co-op peers draw the beam and surface effects from the firing hero's
+world-space snapshots. The peer running each thug resolves its damage and
+knockback through the existing combat messages. The beam and scorch marks
+use small material shaders on their own meshes.
+
 ## 4. All five boroughs and bridges (done)
 
 - **Data:** citywide buildings (1.08M footprints), streets, parks, lakes and
@@ -2499,7 +2515,8 @@ deployed); in a computer's browser the co-op menu links to it.
   `TURN_KEY_ID` / `TURN_KEY_API_TOKEN` (for `wrangler dev`, in
   `tools/cloudflare/.dev.vars`, gitignored); $0.05/GB after 1,000 GB free.
 - Tests (headless): `godot --headless --path . res://tests/hero_moves_test.tscn`,
-  `res://tests/combat_test.tscn`, `res://tests/streaming_test.tscn`,
+  `res://tests/combat_test.tscn`, `res://tests/energy_beam_test.tscn` (synthetic targets,
+  wall occlusion, range, origin shifts and energy recovery), `res://tests/streaming_test.tscn`,
   `res://tests/coop_test.tscn`, `res://tests/coop_migration_test.tscn`,
   `res://tests/coop_reconnect_test.tscn` and
   `res://tests/coop_public_test.tscn` (they run the signaling server, so
@@ -2527,6 +2544,7 @@ deployed); in a computer's browser the co-op menu links to it.
   free camera, `?spawn=x,y,z,yaw` hero start, `?stats` the stats text
   (also on phones) and console stats, `?quality=low|medium|high`,
   `?mute=1|0`, `?touch=1|0`, `?time=HH:MM`, `?peds=N`, `?gangs=N`, `?traffic=N`, `?trains=N` (0: none), `?demo` / `?demo=fight` / `?demo=city` / `?demo=new` scripted tours for videos,
+  `?demo=energy-beam` a Sixth Avenue beam showcase with the energy HUD,
   `?host` / `?join=CODE` co-op (a private game), `?solo=1` play alone (no
   public game), `?public=1` join the public game even headless or from a
   script (headless Chrome), `?signal=wss://...` signaling server

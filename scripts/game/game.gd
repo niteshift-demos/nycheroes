@@ -234,6 +234,11 @@ func _plays_public() -> bool:
 
 func _start_demo() -> void:
 	player_input.process_mode = Node.PROCESS_MODE_DISABLED
+	if LaunchOptions.get_string("demo") == "energy-beam":
+		var beam_demo := EnergyBeamDemo.new()
+		beam_demo.game = self
+		add_child(beam_demo)
+		return
 	hud.visible = false
 	var director := DemoDirector.new()
 	director.game = self

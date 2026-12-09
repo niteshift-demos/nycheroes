@@ -89,6 +89,15 @@ func strike(center: Vector3, radius: float, damage: float, push: Vector3, launch
 	return hits.size()
 
 
+## A ray hit one standing thug. Keep the existing co-op damage authority
+## and stagger, without the screen freeze used for melee impacts.
+func beam_hit(thug: Thug, damage: float, push: Vector3) -> void:
+	if thug.is_down():
+		return
+	_hit_thugs([[thug, damage, push, false]])
+	raise_danger(WorldOrigin.to_world(thug.global_position), 25.0)
+
+
 ## Our hero's ground slam: launches standing thugs away from `center`, harder
 ## the closer they are.
 func shockwave(center: Vector3, radius: float, damage: float, launch_speed: float) -> void:

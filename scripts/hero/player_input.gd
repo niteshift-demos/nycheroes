@@ -26,5 +26,7 @@ func _physics_process(_delta: float) -> void:
 	input.sprint_held = Input.is_action_pressed("sprint")
 	input.web_held = Input.is_action_pressed("web")
 	input.attack_held = Input.is_action_pressed("attack")
+	input.beam_held = Input.is_action_pressed("energy_beam")
+	input.beam_camera_world = WorldOrigin.to_world(camera_rig.camera.global_position) if input.beam_held else Vector3.INF
 	if Input.is_action_just_pressed("fly_toggle"):
 		input.fly_toggle_pressed = true
