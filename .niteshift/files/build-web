@@ -17,7 +17,7 @@ if [ ! -d .godot/imported ]; then
   godot --headless --path . --import >/dev/null 2>&1 || true
 fi
 godot --headless --path . --export-release "Web" build/web/index.html
-# Native sample loops avoid gaps in 4.7.2's web audio (see the .ps1).
-node tools/web/fix_audio_loops.mjs build/web/index.js
-cp tools/web/download.html build/web/download.html
+# Fix startup error propagation and audio loops in the 4.7.2 web export.
+node tools/web/patch_web_export.mjs build/web/index.js
+cp tools/web/{download.html,404.html,nyc-heroes-preview.jpg} build/web/
 echo "Web build ready in build/web"

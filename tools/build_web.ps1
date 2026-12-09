@@ -24,11 +24,13 @@ $marker = Join-Path $root "build\.gdignore"
 if (-not (Test-Path $marker)) { New-Item -ItemType File $marker | Out-Null }
 & $godot --headless --path $root --export-release "Web" "build/web/index.html"
 if ($LASTEXITCODE -ne 0) { throw "Godot export failed (exit code $LASTEXITCODE)" }
-# Native sample loops avoid gaps, truncated repeats and pitch resets in 4.7.2.
-& node (Join-Path $PSScriptRoot "web\fix_audio_loops.mjs") (Join-Path $out "index.js")
-if ($LASTEXITCODE -ne 0) { throw "Web audio compatibility fix failed" }
-# The page with the Windows and Mac versions (tools/build_desktop.ps1 makes them).
-Copy-Item (Join-Path $PSScriptRoot "web\download.html") (Join-Path $out "download.html")
+# Fix startup error propagation and audio loops in the 4.7.2 web export.
+& node (Join-Path $PSScriptRoot "web\patch_web_export.mjs") (Join-Path $out "index.js")
+if ($LASTEXITCODE -ne 0) { throw "Web export compatibility fixes failed" }
+# The download and recovery pages and their social preview image.
+foreach ($asset in @("download.html", "404.html", "nyc-heroes-preview.jpg")) {
+    Copy-Item (Join-Path $PSScriptRoot "web\$asset") $out
+}
 
 # Mirror the tiles (copies only what changed; the full city is about 1 GB).
 $skip = if ($Aerial) { @() } else { @("/XD", (Join-Path $tiles "nyc\aerial")) }

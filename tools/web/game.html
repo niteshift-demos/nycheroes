@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NYC Heroes – Play in your browser</title>
+<meta name="description" content="Play a free superhero game across all five boroughs of New York City. Fly, web-swing and fight solo or in co-op, right in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="NYC Heroes">
+<meta property="og:title" content="NYC Heroes – Play in your browser">
+<meta property="og:description" content="Fly, web-swing and fight across all five boroughs of New York City, solo or in co-op.">
+<meta property="og:image" content="https://nycheroes.party/nyc-heroes-preview.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Times Square in NYC Heroes">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="NYC Heroes – Play in your browser">
+<meta name="twitter:description" content="Fly, web-swing and fight across all five boroughs of New York City, solo or in co-op.">
+<meta name="twitter:image" content="https://nycheroes.party/nyc-heroes-preview.jpg">
+<meta name="twitter:image:alt" content="Times Square in NYC Heroes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b0f18">
+$GODOT_HEAD_INCLUDE
+<style>
+	:root { color-scheme: dark; }
+	[hidden] { display: none !important; }
+	body {
+		margin: 0; background: #0b0f18; color: #f4f6fb;
+		font: 1rem/1.5 system-ui, sans-serif;
+	}
+	a { color: #9bdcfd; text-underline-offset: .2em; }
+	:focus-visible { outline: 2px solid #9bdcfd; outline-offset: 4px; }
+	.shell {
+		box-sizing: border-box; min-height: 100vh; min-height: 100svh; display: grid; place-items: center;
+		padding: max(1.5rem, env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-right))
+			max(1.5rem, env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
+		background: radial-gradient(ellipse at 75% 0%, #1e3654, transparent 70%), #0b0f18;
+	}
+	.panel { width: min(100%, 33rem); }
+	.brand {
+		margin: 0; font-size: clamp(2.5rem, 12vw, 5.5rem); font-weight: 900;
+		line-height: .96; letter-spacing: -.045em; text-transform: uppercase;
+	}
+	.intro { max-width: 35ch; margin: 1.25rem 0 2rem; color: #c6d3e6; }
+	.loading { padding: 1rem 0; border-block: 1px solid #60738e; }
+	.progress-label { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .125rem .75rem; }
+	#progress-percent { color: #c6d3e6; font-variant-numeric: tabular-nums; }
+	progress {
+		display: block; width: 100%; height: .75rem; margin: .6rem 0;
+		accent-color: #68d0fa;
+	}
+	#load-note { color: #c6d3e6; font-size: .875rem; margin: .5rem 0 0; }
+	.download-link { display: inline-block; padding-block: .75rem; margin-top: .75rem; }
+	.failure h2 { margin: 0; font-size: 1.25rem; }
+	.failure p { margin: .5rem 0; }
+	#canvas {
+		display: block; position: fixed; inset: 0; margin: 0; padding: 0; border: 0;
+	}
+	body.playing #canvas {
+		touch-action: none; user-select: none; -webkit-touch-callout: none;
+		-webkit-tap-highlight-color: transparent;
+	}
+	#canvas:focus-visible { outline: none; }
+	#canvas[inert] { visibility: hidden; }
+	body.playing { overflow: hidden; overscroll-behavior: none; }
+	#safe-area {
+		position: fixed; visibility: hidden; pointer-events: none;
+		padding: env(safe-area-inset-top) env(safe-area-inset-right)
+			env(safe-area-inset-bottom) env(safe-area-inset-left);
+	}
+	#nyc-rotate {
+		position: fixed; inset: 0; z-index: 100; overflow: auto;
+		text-align: center;
+	}
+	#nyc-rotate h2 { margin: 0; font-size: 1.375rem; }
+	#nyc-rotate p { color: #c6d3e6; }
+	#nyc-rotate button {
+		min-height: 44px; padding: .5rem 1rem; border: 1px solid #9bdcfd; border-radius: .35rem;
+		background: #183651; color: #f4f6fb; font: inherit; cursor: pointer;
+	}
+</style>
+<noscript><style>#startup { display: none; }</style></noscript>
+</head>
+<body>
+<canvas id="canvas" tabindex="-1" aria-hidden="true" role="application" aria-label="NYC Heroes game" aria-describedby="game-controls" hidden></canvas>
+<p id="game-controls" hidden>Use WASD to move and the mouse to look. Press O for options and controls, or M for co-op. On touchscreens, use the on-screen controls.</p>
+<main id="startup" class="shell">
+	<div class="panel">
+		<h1 class="brand">NYC Heroes</h1>
+		<p class="intro">Fly, web-swing and fight across all five boroughs, solo or with friends.</p>
+		<div id="loading" class="loading">
+			<div class="progress-label">
+				<label for="load-progress">Game download</label>
+				<span id="progress-percent" aria-hidden="true"></span>
+			</div>
+			<progress id="load-progress" role="progressbar" max="100" aria-valuemin="0" aria-valuemax="100" aria-describedby="load-note"></progress>
+			<p id="load-note" role="status">Downloading the game. About 16 MB on your first visit.</p>
+		</div>
+		<div id="failure" class="failure" hidden>
+			<div role="alert">
+				<h2>NYC Heroes couldn’t start</h2>
+				<p id="failure-message"></p>
+			</div>
+			<a id="retry" href="" hidden>Reload the game</a>
+		</div>
+		<a class="download-link" href="/download.html">Windows and Mac downloads</a>
+	</div>
+</main>
+<noscript>
+	<main class="shell">
+		<div class="panel">
+			<h1 class="brand">NYC Heroes</h1>
+			<p class="intro">Fly, web-swing and fight across New York City with friends.</p>
+			<p>Enable JavaScript and reload to play in your browser.</p>
+			<a class="download-link" href="/download.html">Windows and Mac downloads</a>
+		</div>
+	</main>
+</noscript>
+<section id="nyc-rotate" class="shell" aria-labelledby="rotate-title" hidden>
+	<div class="panel">
+		<h2 id="rotate-title" tabindex="-1">Turn your device sideways to play</h2>
+		<p id="ios-tip" hidden>For full screen, tap Share, then Add to Home Screen.</p>
+		<button id="rotate-fullscreen" type="button" hidden>Tap anywhere for full screen</button>
+	</div>
+</section>
+<div id="safe-area" aria-hidden="true"></div>
+<script>
+// Godot's Compatibility renderer compiles four "default" variants of every 3-D
+// shader when it first uses it (every light type on, nothing specialized)
+// before the ones it draws with. Those all carry a lightmap flag (this game
+// has no lightmaps: DISABLE_LIGHTMAP); the defaults carry none, and are never
+// drawn with. On Windows (ANGLE on D3D11) the D3D compiler takes as long over
+// a default as over a real variant: two thirds of a first visit's shader
+// compiling. So their shaders are swapped for empty ones here. Should Godot
+// ever draw with one, it shows nothing and this logs an error. See "Shader
+// compile time" in docs/ROADMAP.md.
+(function () {
+	if (typeof WebGL2RenderingContext === 'undefined') return;
+	var proto = WebGL2RenderingContext.prototype;
+	var NL = String.fromCharCode(10);
+	var EMPTY_VERTEX = ['#version 300 es', 'void main() { gl_Position = vec4(0.0); }', ''].join(NL);
+	var EMPTY_FRAGMENT = ['#version 300 es', 'precision mediump float;', 'layout(location = 0) out vec4 frag_color;',
+		'void main() { frag_color = vec4(1.0, 0.0, 1.0, 1.0); }', ''].join(NL);
+	var LIGHTMAP_FLAG = /^#define (DISABLE_LIGHTMAP|USE_LIGHTMAP|USE_LIGHTMAP_CAPTURE)$/m;
+	var types = new WeakMap();
+	var emptied = new WeakSet();
+	var emptiedPrograms = new WeakSet();
+	var createShader = proto.createShader;
+	proto.createShader = function (type) {
+		var shader = createShader.call(this, type);
+		if (shader) types.set(shader, type);
+		return shader;
+	};
+	var shaderSource = proto.shaderSource;
+	proto.shaderSource = function (shader, source) {
+		var header = source.split('#define MAX_GLOBAL_SHADER_UNIFORMS')[0];
+		if (header !== source && source.indexOf('scene_data_block') >= 0 && !LIGHTMAP_FLAG.test(header)) {
+			emptied.add(shader);
+			return shaderSource.call(this, shader, types.get(shader) === this.VERTEX_SHADER ? EMPTY_VERTEX : EMPTY_FRAGMENT);
+		}
+		emptied.delete(shader);
+		return shaderSource.call(this, shader, source);
+	};
+	var attachShader = proto.attachShader;
+	proto.attachShader = function (program, shader) {
+		if (emptied.has(shader)) emptiedPrograms.add(program);
+		return attachShader.call(this, program, shader);
+	};
+	var emptiedInUse = false;
+	var reported = false;
+	var useProgram = proto.useProgram;
+	proto.useProgram = function (program) {
+		emptiedInUse = !!program && emptiedPrograms.has(program);
+		return useProgram.call(this, program);
+	};
+	['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements'].forEach(function (name) {
+		var draw = proto[name];
+		proto[name] = function (a, b, c, d, e, f) {
+			if (emptiedInUse && !reported) {
+				reported = true;
+				console.error('[shaders] drew with an emptied default shader variant: see index.html');
+			}
+			return draw.call(this, a, b, c, d, e, f);
+		};
+	});
+})();
+</script>
+<script src="$GODOT_URL"></script>
+<script>
+(() => {
+	const canvas = document.getElementById('canvas');
+	const root = document.documentElement;
+	const forcedTouch = new URLSearchParams(location.search).get('touch');
+	let touch = forcedTouch === '1' || (forcedTouch !== '0' && matchMedia('(pointer: coarse)').matches);
+	const request = root.requestFullscreen || root.webkitRequestFullscreen;
+	const canFullscreen = !!(request && (document.fullscreenEnabled || document.webkitFullscreenEnabled));
+	const isFullscreen = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+	const portrait = matchMedia('(orientation: portrait)');
+	const rotateOverlay = document.getElementById('nyc-rotate');
+	const rotateTitle = document.getElementById('rotate-title');
+	const rotateFullscreen = document.getElementById('rotate-fullscreen');
+	const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
+		|| (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+	let firstTap = true;
+	let armed = false;
+
+	async function enterFullscreen() {
+		if (!canFullscreen || isFullscreen()) return;
+		try {
+			await request.call(root, { navigationUI: 'hide' });
+			await screen.orientation.lock('landscape');
+		} catch {
+			// Fullscreen and orientation lock depend on the browser and its embedder.
+		}
+	}
+
+	function syncGameView(focusOnStart = false) {
+		if (canvas.hidden) return;
+		const covered = touch && portrait.matches;
+		const wasCovered = !rotateOverlay.hidden;
+		rotateOverlay.hidden = !covered;
+		canvas.toggleAttribute('inert', covered);
+		document.body.classList.toggle('playing', !covered);
+		if (covered !== wasCovered || focusOnStart) {
+			const target = covered ? (canFullscreen ? rotateFullscreen : rotateTitle) : canvas;
+			target.focus({ preventScroll: true });
+		}
+	}
+
+	window.nycPage = {
+		setTouch(on) { touch = on; syncGameView(); },
+		canFullscreen: () => canFullscreen,
+		isFullscreen,
+		armFullscreen() { armed = true; },
+		safeArea() {
+			const style = getComputedStyle(document.getElementById('safe-area'));
+			return [style.paddingLeft, style.paddingTop, style.paddingRight, style.paddingBottom]
+				.map(value => parseFloat(value) || 0).join(',');
+		},
+	};
+	portrait.addEventListener('change', () => syncGameView());
+	const device = Math.min(screen.width, screen.height) < 600 ? 'phone' : 'tablet';
+	rotateTitle.textContent = `Turn your ${device} sideways to play`;
+	rotateFullscreen.hidden = !canFullscreen;
+	rotateOverlay.addEventListener('click', enterFullscreen);
+	document.getElementById('ios-tip').hidden = canFullscreen || !ios;
+
+	// Godot arms its fullscreen button on touch-down. The browser requires
+	// the actual fullscreen request to run inside a trusted user gesture.
+	canvas.addEventListener('touchend', () => {
+		if (!document.body.classList.contains('playing')) return;
+		if (armed || (touch && firstTap)) enterFullscreen();
+		firstTap = false;
+		armed = false;
+	}, true);
+	for (const eventName of ['gesturestart', 'dblclick', 'contextmenu', 'selectstart']) {
+		canvas.addEventListener(eventName, event => {
+			if (document.body.classList.contains('playing')) event.preventDefault();
+		}, { passive: false });
+	}
+
+	const startup = document.getElementById('startup');
+	const progress = document.getElementById('load-progress');
+	const progressPercent = document.getElementById('progress-percent');
+	const note = document.getElementById('load-note');
+	let percent = -1;
+
+	function showProgress(current, total) {
+		if (!(current >= 0 && total > 0)) return;
+		const next = Math.min(100, Math.floor(current / total * 100));
+		if (next === percent) return;
+		const wasComplete = percent === 100;
+		percent = next;
+		progress.value = percent;
+		progress.setAttribute('aria-valuenow', String(percent));
+		progressPercent.textContent = percent + '%';
+		if (percent === 100) note.textContent = 'Download complete. Starting NYC Heroes…';
+		else if (wasComplete) note.textContent = 'Downloading the game…';
+	}
+
+	function showFailure(message, retry = false) {
+		document.getElementById('loading').hidden = true;
+		document.getElementById('retry').hidden = !retry;
+		document.getElementById('failure').hidden = false;
+		document.getElementById('failure-message').textContent = message;
+	}
+
+	async function start() {
+		if (typeof Engine === 'undefined') {
+			showFailure('The game script couldn’t load. Check your connection and reload the page, or play the desktop version.', true);
+			return;
+		}
+		const config = $GODOT_CONFIG;
+		const engine = new Engine({ ...config, canvas, focusCanvas: false });
+
+		// Give Godot the first use of its canvas so it can choose the context
+		// attributes. Godot can finish starting with a dummy renderer.
+		const getContext = canvas.getContext;
+		let rendererStarted = false;
+		canvas.getContext = function (type, ...attributes) {
+			const context = getContext.call(this, type, ...attributes);
+			if (type === 'webgl2' && context) rendererStarted = true;
+			return context;
+		};
+		try {
+			await engine.startGame({ onProgress: showProgress });
+		} finally {
+			delete canvas.getContext;
+		}
+
+		if (!rendererStarted) {
+			// Only diagnose browser support after Godot has finished trying.
+			// Leave its canvas alone and use the browser's default attributes.
+			if (document.createElement('canvas').getContext('webgl2') !== null) {
+				throw new Error('Godot started without a WebGL 2 renderer.');
+			}
+			showFailure('This game needs WebGL 2. Try an up-to-date browser with graphics acceleration enabled, or play the desktop version.', true);
+			return;
+		}
+
+		canvas.hidden = false;
+		canvas.removeAttribute('aria-hidden');
+		startup.hidden = true;
+		syncGameView(true);
+	}
+
+	return start().catch(error => {
+		console.error(error);
+		const message = error?.name === 'GameDownloadError'
+			? 'The game files couldn’t download. Check your connection and reload the page, or play the desktop version.'
+			: 'The game engine couldn’t start. Reload the page to retry, or play the desktop version.';
+		showFailure(message, true);
+	});
+})();
+</script>
+</body>
+</html>

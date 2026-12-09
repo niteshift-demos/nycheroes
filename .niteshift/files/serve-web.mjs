@@ -29,6 +29,7 @@ const TYPES = {
   '.wasm': 'application/wasm',
   '.pck': 'application/octet-stream',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
   '.json': 'application/json',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
@@ -45,6 +46,7 @@ function serveFile(req, res, pathname) {
     return;
   }
   let stat;
+  let status = 200;
   try {
     stat = statSync(path);
     if (stat.isDirectory()) {
@@ -52,11 +54,21 @@ function serveFile(req, res, pathname) {
       stat = statSync(path);
     }
   } catch {
-    res.writeHead(404, { 'content-type': 'text/plain' }).end(
-      pathname === '/' ? 'No web build yet: run .niteshift/files/build-web\n' : 'Not found\n');
-    return;
+    if (pathname === '/') {
+      res.writeHead(404, { 'content-type': 'text/plain' }).end(
+        'No web build yet: run .niteshift/files/build-web\n');
+      return;
+    }
+    path = join(WEB, '404.html');
+    try {
+      stat = statSync(path);
+    } catch {
+      res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found\n');
+      return;
+    }
+    status = 404;
   }
-  res.writeHead(200, {
+  res.writeHead(status, {
     'content-type': TYPES[extname(path)] ?? 'application/octet-stream',
     'content-length': stat.size,
     'cache-control': 'no-cache',

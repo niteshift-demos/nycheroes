@@ -75,7 +75,9 @@ async function download(request, env, key) {
   const range = request.headers.has('range') ? request.headers : undefined;
   const object = head ? await env.FILES.head(key) : await env.FILES.get(key, { onlyIf: request.headers, range });
   if (object === null) {
-    return new Response('Not found', { status: 404 });
+    if (head) return new Response(null, { status: 404 });
+    const page = await env.ASSETS.fetch(new URL('/404', request.url));
+    return new Response(page.body, { status: 404, headers: page.headers });
   }
   const headers = new Headers({
     'content-type': 'application/zip',

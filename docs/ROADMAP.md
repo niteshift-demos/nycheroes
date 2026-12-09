@@ -2241,9 +2241,9 @@ deployed); in a computer's browser the co-op menu links to it.
   so that changes nothing else.
 - **Renderer:** the Compatibility renderer, as on the web (OpenGL 3.3), so
   all three look the same and every custom shader works unchanged. The
-  page's head_include, the JavaScript calls and the stretched-blit fix only
-  run in the browser. The exe draws Times Square at about 500 FPS at
-  1600x900 on the dev machine.
+  custom HTML shell (`tools/web/game.html`), the JavaScript calls and the
+  stretched-blit fix only run in the browser. The exe draws Times Square
+  at about 500 FPS at 1600x900 on the dev machine.
 - **City tiles:** streamed from https://nycheroes.party/tiles/ like the web
   build (the build id in the URLs, the same retries; `--tiles_url=URL` for
   another server). Each tile and the canopy map is kept in
@@ -2444,7 +2444,16 @@ deployed); in a computer's browser the co-op menu links to it.
   its fonts to `data/raw/fonts` the first time; the list is in that file.
 - Web build: `tools/build_web.ps1` (add `-Serve` to play at
   http://localhost:8060; it also runs the co-op signaling server on port
-  8070, after `npm install` in `tools/signaling`).
+  8070, after `npm install` in `tools/signaling`). On Linux run
+  `.niteshift/files/build-web`. The Web preset uses `tools/web/game.html`
+  for the game download progress, browser requirements and JavaScript-off
+  fallback. Godot tries to start the renderer before the shell checks browser
+  WebGL 2 support. The HTML exposes the game canvas to assistive technology and
+  reserves touch gestures for active play. The portrait rotation prompt
+  can be zoomed and takes focus until the canvas is uncovered. The public pages
+  publish a shared image for home and co-op links, and the browser URL
+  still carries the original `?join=CODE`. Both build scripts stage the
+  desktop downloads page, the share image and a branded 404 page.
 - Desktop builds: `tools/build_desktop.ps1` (`-Windows` or `-Mac` for one)
   makes `build/desktop/nyc-heroes-windows.zip` and `nyc-heroes-macos.zip`
   (see step 9); `tools/deploy_cloudflare.ps1 -Desktop` publishes them.
@@ -2460,7 +2469,7 @@ deployed); in a computer's browser the co-op menu links to it.
   on building.gdshader; now 19-27 s.
   - Godot compiles four "default" variants of every 3-D shader before the
     ones it draws with, and this game never draws with them. The page's
-    `html/head_include` (in `export_presets.cfg`) hands ANGLE empty shaders
+    custom shell (`tools/web/game.html`) hands ANGLE empty shaders
     for them: they're the 3-D shaders without a lightmap flag, and every
     variant Godot draws with has one (DISABLE_LIGHTMAP here). That saved two
     thirds of all compiling. After a Godot upgrade, check the console: "drew
@@ -2498,6 +2507,9 @@ deployed); in a computer's browser the co-op menu links to it.
   3 s. Co-op relay: TURN key "nycheroes-coop" in the Worker secrets
   `TURN_KEY_ID` / `TURN_KEY_API_TOKEN` (for `wrangler dev`, in
   `tools/cloudflare/.dev.vars`, gitignored); $0.05/GB after 1,000 GB free.
+- Web export test: after building the web export, run
+  `node --test tools/web/*.test.mjs` to check startup diagnostics and
+  the audio loop patch.
 - Tests (headless): `godot --headless --path . res://tests/hero_moves_test.tscn`,
   `res://tests/combat_test.tscn`, `res://tests/streaming_test.tscn`,
   `res://tests/coop_test.tscn`, `res://tests/coop_migration_test.tscn`,

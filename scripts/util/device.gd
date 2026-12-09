@@ -8,7 +8,7 @@ class_name Device
 ## (the CSS media query "pointer: coarse": phones and tablets), and Game also
 ## turns them on at the first touch of a touch screen.
 ##
-## The page (html/head_include in export_presets.cfg) sets up window.nycPage:
+## The web shell (tools/web/game.html) sets up window.nycPage:
 ## full screen, the "turn your phone" overlay and the screen's safe area.
 ## Without it (another HTML shell), those are simply left out.
 
