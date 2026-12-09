@@ -25,7 +25,9 @@ const SURROUND_RADIUS := 1.7
 const WAIT_RADIUS := 6.0
 const PUNCH_DAMAGE := 6.0
 ## Seconds from the start of a punch to when it lands; it can be dodged until then.
-const PUNCH_HIT_TIME := 0.45
+## The wind-up is long enough to read the telegraph over the thug's head (see
+## ThugTelegraph) and answer it with a dodge or a parry.
+const PUNCH_HIT_TIME := 0.6
 const RECOVER_TIME := 0.4
 const STAGGER_TIME := 0.5
 const BLOOD_POOL_DELAY := 1.2
@@ -56,6 +58,10 @@ var anim_index := 0
 var anim_speed := 1.0
 var anim_restarts := 0
 
+## Seconds until the punch being thrown lands (below zero: it has), or -1
+## when no punch is in the air. Copies work it out from the animation.
+var _swing_clock := -1.0
+var _telegraph: ThugTelegraph
 var _timer := 0.0
 var _cooldown := 0.0
 var _attack_slot: Hero
@@ -86,6 +92,9 @@ func _ready() -> void:
 	_cooldown = randf_range(0.5, 2.0)
 	_facing = randf() * TAU
 	_model.rotation.y = _facing
+	_telegraph = ThugTelegraph.new()
+	_telegraph.name = "Telegraph"
+	add_child(_telegraph)
 	_play(&"Idle")
 	_player.seek(randf() * 2.0)
 	SkinWarmup.add_to(_model)
@@ -149,6 +158,47 @@ func facing() -> float:
 	return _facing
 
 
+## Seconds until the punch being thrown lands (0 or less once it has, -1 when none).
+func swing_time_left() -> float:
+	return _swing_clock
+
+
+## A punch is being thrown, or landed just now (for dodges and parries).
+func is_swinging() -> bool:
+	return _swing_clock > -0.3 and state != State.DOWN
+
+
+## A punch has landed (or missed) within the last moment.
+func punch_just_landed() -> bool:
+	return _swing_clock <= 0.0 and _swing_clock > -0.3 and state != State.DOWN
+
+
+## Reels from a parry or a dodged punch for `seconds`, open for a counter:
+## `away` is the shove it takes. Copies only show it; the game running this
+## thug does it for real (see Combat.stun_thug).
+func stun(seconds: float, away: Vector3) -> void:
+	if state == State.DOWN:
+		return
+	_release_attack_slot()
+	_swing_clock = -1.0
+	_telegraph.stun(seconds)
+	_play(&"Hit_Chest", 0.5, 0.05, true)
+	GameAudio.play(&"thug_hurt", body_center())
+	if puppet:
+		_local_animation_until = Time.get_ticks_msec() + int(STAGGER_TIME * 1000.0)
+		return
+	state = State.STAGGER
+	_timer = seconds
+	_cooldown = randf_range(1.2, 2.0)
+	velocity = away
+
+
+## Shows the counter cue over a thug another game stunned.
+func show_stun_cue(seconds: float) -> void:
+	if state != State.DOWN:
+		_telegraph.stun(seconds)
+
+
 func body_center() -> Vector3:
 	return global_position + Vector3.UP
 
@@ -168,6 +218,8 @@ func take_hit(damage: float, push: Vector3, launch: bool) -> void:
 		return
 	health -= damage
 	_release_attack_slot()
+	_swing_clock = -1.0
+	_telegraph.clear()
 	if Combat.effects:
 		Combat.effects.blood_burst(body_center(), push.normalized(), 1.5 if launch else 0.6)
 	GameAudio.play(&"punch_heavy" if launch else &"punch", body_center())
@@ -193,6 +245,8 @@ func go_down(launch: Vector3, counts := true) -> void:
 	collision_mask = 0
 	velocity = Vector3.ZERO
 	_release_attack_slot()
+	_swing_clock = -1.0
+	_telegraph.clear()
 	_player.pause()
 	_ragdoll = Ragdoll.start(_skeleton, launch)
 	if counts:
@@ -223,6 +277,7 @@ func _physics_process(delta: float) -> void:
 	if state == State.DOWN:
 		_update_down(delta)
 		return
+	_swing_clock = maxf(_swing_clock - delta, -1.0)
 	if puppet:
 		_follow_updates(delta)
 		return
@@ -255,7 +310,9 @@ func _physics_process(delta: float) -> void:
 					_attack_slot = hero
 					state = State.PUNCH
 					_timer = PUNCH_HIT_TIME
-					_play(&"Punch_Jab" if randf() < 0.5 else &"Punch_Cross", 1.3, 0.1, true)
+					_swing_clock = PUNCH_HIT_TIME
+					_telegraph.warn(PUNCH_HIT_TIME)
+					_play(&"Punch_Jab" if randf() < 0.5 else &"Punch_Cross", 1.0, 0.1, true)
 					_punch_sound()
 				else:
 					desired = _surround_velocity(reachable)
@@ -263,8 +320,9 @@ func _physics_process(delta: float) -> void:
 				_face(flat)
 				if _timer <= 0.0:
 					_land_punch(flat, distance, reachable)
-					state = State.RECOVER
-					_timer = RECOVER_TIME
+					if state == State.PUNCH:  # (a parry leaves it reeling instead)
+						state = State.RECOVER
+						_timer = RECOVER_TIME
 			State.RECOVER:
 				if _timer <= 0.0:
 					state = State.CHASE
@@ -312,7 +370,8 @@ func _surround_velocity(reachable: bool) -> Vector3:
 	var spot := hero.global_position + Vector3(sin(surround_angle), 0.0, cos(surround_angle)) * radius
 	var to_spot := spot - global_position
 	to_spot.y = 0.0
-	if to_spot.length() < 0.3:
+	# (Close enough to swing: ATTACK_RANGE is wider than SURROUND_RADIUS plus this.)
+	if to_spot.length() < 0.15:
 		return Vector3.ZERO
 	return to_spot.normalized() * minf(RUN_SPEED, to_spot.length() * 4.0)
 
@@ -343,6 +402,8 @@ func _follow_updates(delta: float) -> void:
 		_play(ANIMATIONS[clampi(newer[3], 0, ANIMATIONS.size() - 1)], newer[4], 0.05 if restart else 0.2, restart)
 		if restart and (newer[3] == 3 or newer[3] == 4):  # Punch_Jab, Punch_Cross
 			_punch_sound()
+			_swing_clock = PUNCH_HIT_TIME
+			_telegraph.warn(PUNCH_HIT_TIME)
 	_shown_restarts = restarts
 	_model.rotation.y = lerp_angle(_model.rotation.y, _facing, 1.0 - exp(-10.0 * delta))
 

@@ -1,7 +1,8 @@
 class_name DemoDirector
 extends Node
 ## Plays a scripted tour for recording videos: ?demo shows off the hero's
-## powers, ?demo=fight a street fight, ?demo=city flies the free camera over
+## powers, ?demo=fight a street fight, ?demo=dodge dodging, parrying and
+## countering thugs' punches (with the HUD showing), ?demo=city flies the free camera over
 ## the city, ?demo=new over what's new lately. Drives the hero's input and the camera and captions each part.
 ## Prints "[demo] start" and "[demo] finished" so a recorder can follow, and
 ## "[demo] pause" / "[demo] resume" around waits for the city to load (a
@@ -90,6 +91,19 @@ func _ready() -> void:
 					[21.5, 21.5]),
 			_shot("", 0.5),
 		]
+	elif LaunchOptions.get_string("demo") == "dodge":
+		_yaw = _avenue_yaw + 0.5
+		camera.yaw = _yaw
+		_shots = [
+			_shot("A red ! warns of every punch", 6.0, _defend_input.bind(&"dodge"),
+					_defense_camera, _spawn_gang_ahead.bind(7.0, 2)),
+			_shot("Dodge roll (Q): slip the punch, then counter", 6.5,
+					_defend_input.bind(&"dodge"), _defense_camera, _spawn_gang_ahead.bind(6.0, 3)),
+			_shot("Block (R) as it lands: parry, then counter", 9.5, _defend_input.bind(&"parry"),
+					_defense_camera, _spawn_gang_ahead.bind(6.0, 3)),
+			_shot("", 1.5, _defend_input.bind(&"parry"), _defense_camera),
+			_shot("", 0.5),
+		]
 	elif LaunchOptions.get_string("demo") == "fight":
 		_yaw = _avenue_yaw
 		camera.yaw = _yaw
@@ -125,6 +139,7 @@ func _physics_process(delta: float) -> void:
 		_settle -= delta
 		if _settle <= 0.0:
 			print("[demo] start")
+			print("[demo] frame %d" % Engine.get_frames_drawn())  # (to trim a movie's loading)
 			_begin(0)
 		return
 	if _index >= _shots.size():
@@ -143,6 +158,7 @@ func _physics_process(delta: float) -> void:
 		_begin(_index + 1)
 		if _index >= _shots.size():
 			print("[demo] finished")
+			print("[demo] frame %d" % Engine.get_frames_drawn())
 
 
 func _process(delta: float) -> void:
@@ -231,6 +247,37 @@ func _place_camera(blend: float) -> void:
 
 
 # --- Fight tour ---
+
+## Dodge tour: the hero reacts to thugs' telegraphs like a player would: rolls
+## (`how` = &"dodge") or raises a guard (&"parry") as a punch is about to land,
+## and throws the counter once the window opens and the slow-motion beat is over.
+func _defend_input(input: HeroInput, _t: float, how: StringName) -> void:
+	var defense := hero.defense
+	if defense.counter_ready():
+		input.attack_held = defense.clock - defense.last_time > 0.45
+		return
+	if hero.mode.name == &"Block" and (hero.mode as BlockMode).time < 0.5:
+		input.block_held = true  # keep the guard up a moment
+	var attacker: Thug = null
+	for thug in Combat.thugs:
+		if thug.is_swinging() and thug.swing_time_left() > 0.0 and (attacker == null
+				or thug.swing_time_left() < attacker.swing_time_left()):
+			attacker = thug
+	if attacker == null:
+		return
+	if how == &"dodge" and attacker.swing_time_left() <= 0.28:
+		input.dodge_held = true
+		var across := Vector3(AVENUE.z, 0.0, -AVENUE.x)
+		input.move = across if attacker.global_position.x < hero.global_position.x else -across
+		input.stick = Vector2(1.0, 0.0)
+	elif how == &"parry" and attacker.swing_time_left() <= 0.16:
+		input.block_held = true
+
+
+func _defense_camera(_t: float) -> void:
+	_yaw = _avenue_yaw + 0.55
+	_pitch = -0.2
+
 
 func _spawn_gang_ahead(distance: float, count: int) -> void:
 	var across := Vector3(AVENUE.z, 0.0, -AVENUE.x)

@@ -10,6 +10,7 @@ const SHOCKWAVE_SHADER := preload("res://shaders/shockwave_ring.gdshader")
 
 var _drop_mesh: SphereMesh
 var _dust_mesh: QuadMesh
+var _spark: QuadMesh
 var _dust_fade: Gradient
 var _plane_mesh: PlaneMesh
 var _pool_material: ShaderMaterial
@@ -90,6 +91,30 @@ func shockwave(at: Vector3, radius: float) -> void:
 	dust.scale_amount_min = 1.5
 	dust.scale_amount_max = 3.5
 	dust.color_ramp = _dust_fade
+
+
+## Sparks where a hit was turned aside: gold for a parry, white for a dodge or
+## a guard, a big orange burst for a counter.
+func parry_flash(at: Vector3, kind: StringName) -> void:
+	var counter := kind == &"counter"
+	var sparks := _burst(_spark_mesh(), at, 26 if counter else 16, 0.35)
+	sparks.direction = Vector3.UP
+	sparks.spread = 180.0
+	sparks.initial_velocity_min = 4.0
+	sparks.initial_velocity_max = 10.0 if counter else 7.0
+	sparks.gravity = Vector3(0.0, -6.0, 0.0)
+	sparks.scale_amount_min = 0.5
+	sparks.scale_amount_max = 1.4 if counter else 1.0
+	sparks.color = {&"parry": Color(1.0, 0.85, 0.3), &"counter": Color(1.0, 0.55, 0.15)}.get(kind, Color(0.9, 0.95, 1.0))
+	if kind == &"parry" or counter:
+		shockwave(at - Vector3.UP * 1.0, 1.4 if counter else 1.0)
+
+
+func _spark_mesh() -> QuadMesh:
+	if _spark == null:
+		_spark = _soft_puff()
+		_spark.size = Vector2(0.22, 0.22)
+	return _spark
 
 
 func _burst(mesh: Mesh, at: Vector3, amount: int, lifetime: float) -> CPUParticles3D:

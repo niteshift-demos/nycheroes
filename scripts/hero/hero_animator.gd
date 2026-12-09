@@ -17,6 +17,8 @@ var _up := Vector3.UP
 var _land_timer := 0.0
 var _hard_landing := false
 var _punch_id := -1
+var _was_dodging := false
+var _was_blocking := false
 var outfit: HeroOutfit
 var appearance: Dictionary = {}
 
@@ -109,6 +111,10 @@ static func _tilt_to(up: Vector3) -> Basis:
 ## Returns [animation name, playback speed, restart from the beginning?].
 func _choose_animation() -> Array:
 	var speed := hero.horizontal_speed()
+	if hero.mode.name != &"Dodge":
+		_was_dodging = false
+	if hero.mode.name != &"Block":
+		_was_blocking = false
 	match hero.mode.name:
 		&"Flight":
 			return [&"Jump", 0.6] if hero.velocity.length() > 8.0 else [&"Idle", 0.6]
@@ -116,6 +122,19 @@ func _choose_animation() -> Array:
 			return [&"Jump", 1.0]
 		&"KnockedOut":
 			return [&"Death01", 1.0]
+		&"Dodge":
+			# A roll, squeezed into the dodge's length; restarts with each dodge.
+			var dodge := hero.mode as DodgeMode
+			var restart := not _was_dodging
+			_was_dodging = true
+			_was_blocking = false
+			return [&"Roll", _player.get_animation(&"Roll").length / dodge.duration, restart]
+		&"Block":
+			# Arms up in a boxer's guard: the "enter punching" pose, held.
+			var restart := not _was_blocking
+			_was_blocking = true
+			_was_dodging = false
+			return [&"Punch_Enter", 3.0, restart]
 		&"Melee":
 			var melee := hero.mode as MeleeMode
 			var punch := melee.current_punch()

@@ -9,6 +9,8 @@ extends Control
 ##   JUMP   jump (hold for a super jump); while flying it's UP
 ##   DOWN   descend, while flying
 ##   WEB    web (hold to swing), not while flying
+##   DODGE  dodge roll (tap, when a red "!" shows over a thug)
+##   BLOCK  guard (hold; raised just as a punch lands it parries)
 ##   FLY    fly_toggle (lit while flying)
 ##   SPEED  super speed as a toggle (lit while on): it stays on until tapped
 ##          again or the stick has been let go for a moment
@@ -143,6 +145,8 @@ func _ready() -> void:
 	_add(&"down", "DOWN", &"descend")
 	_add(&"web", "WEB", &"web", false, true)
 	_add(&"fly", "FLY", &"fly_toggle")
+	_add(&"dodge", "DODGE", &"dodge")
+	_add(&"block", "BLOCK", &"block")
 	_add(&"speed", "SPEED", &"sprint", true)
 	_add(&"coop", "CO-OP", &"")
 	_add(&"fullscreen", "", &"")
@@ -444,6 +448,8 @@ func _layout() -> void:
 	_place(&"web", punch + Vector2(6.0, -100.0), 36.0)
 	_place(&"speed", punch + Vector2(-88.0, -84.0), 31.0)
 	_place(&"fly", punch + Vector2(-14.0, -182.0), 31.0)
+	_place(&"dodge", punch + Vector2(-104.0, -168.0), 31.0)
+	_place(&"block", punch + Vector2(-190.0, -92.0), 31.0)
 	# The gear in the top right corner, co-op to its left, then full screen
 	# and the speaker.
 	var top := safe_insets.y + 10.0

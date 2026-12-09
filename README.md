@@ -19,7 +19,8 @@ Windows and Mac versions are on the site's download page.
   obeys signals, subway trains on the elevated lines, day and night, and a
   city soundscape.
 - **The hero:** running, super speed, charged super jumps, flight, web
-  swinging, swimming, punch combos, dive attacks and landing slams; a
+  swinging, swimming, punch combos, dive attacks and landing slams; dodge
+  rolls, blocks and parries that open a slow-motion counter-attack; a
   customizable look and outfit.
 - **Co-op:** one big public game by default, or a private game with a code.
   Peers connect over WebRTC (relayed through TURN when they must).
@@ -35,7 +36,9 @@ Windows and Mac versions are on the site's download page.
 | Sprint / super speed | Shift | L3 or left bumper |
 | Toggle flight | F | Y |
 | Web | E or right mouse | Right trigger |
-| Attack | Left mouse | X |
+| Attack (and the counter) | Left mouse | X |
+| Dodge roll | Q | Right bumper |
+| Block (hold; parry just as a punch lands) | R | Left trigger |
 | Co-op menu | M | |
 | Hero and options | O or Esc | |
 | Time of day | T | |

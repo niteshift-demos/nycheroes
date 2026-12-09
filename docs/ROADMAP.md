@@ -54,6 +54,55 @@ peer can drive one later. Nearby tiles get collision.
   thugs ragdoll, bleed, and stay on the street while you're nearby.
 - Hero health, knockouts, and a HUD with a marker to the nearest thug.
 
+## 3b. Dodge, block and counter (done)
+
+Thugs now telegraph their punches, and the hero can answer them.
+
+- **Telegraph (spidey-sense).** A punch takes `Thug.PUNCH_HIT_TIME` (0.6 s,
+  was 0.45) to land. For that long `ThugTelegraph` shows a red "!" over the
+  thug's head inside a ring that closes onto it: the punch lands when the
+  ring has shrunk onto the mark. It is a shape and a word, never colour
+  alone, and is drawn on top of the scene (no depth test). In co-op a copy
+  of a thug shows it when its animation restarts into a punch, about 150 ms
+  after the game running the thug (the snapshot delay).
+- **Dodge roll** (Q; gamepad right bumper; touch DODGE): `DodgeMode`, a
+  0.45 s roll along the stick (straight back with no stick), 0.6 s
+  cooldown, untouchable from 0.03 s to 0.4 s. It can be thrown from
+  running, from a block and from the recovery of a punch.
+- **Block / parry** (hold R; gamepad left trigger; touch BLOCK): `BlockMode`.
+  A punch that lands within 0.3 s of raising the guard is **parried**: no
+  damage, the thug reels for 1.5 s. Later, a guard soaks 70% of a punch
+  (and the hit doesn't stagger); it does nothing against a punch from
+  behind. Letting go locks parries out for 0.5 s, so tapping can't spam
+  them. The hero strafes slowly at 3.2 m/s with eyes on the thug.
+- **Counter.** A parry, or a roll through a punch that was aimed at the hero
+  (a **perfect dodge**), leaves that thug reeling ("COUNTER!" over it) and
+  opens a 1.6 s counter window (`HeroDefense`). Attacking in it throws the
+  launching haymaker (`MeleeMode.countering`) at that thug, from up to 9 m.
+  `DefenseHud` prompts "PARRY!" / "PERFECT DODGE!" and the "COUNTER!" bar
+  with gold edge bars.
+- **Slow motion.** Parries (0.22x for 0.3 s) and perfect dodges (0.35x for
+  0.2 s) slow the game with `Engine.time_scale` for a beat, then ramp back.
+  `time_scale` is per process, so in co-op only the player who parried
+  slows; peers see the spark and the reeling thug at full speed. It's timed
+  on `HeroDefense.clock` (unscaled seconds), and stands aside for Combat's
+  hit stop.
+- **Where it lives.** `Hero.take_hit` asks the active mode's
+  `filter_hit(damage, push)` how much of a punch gets through (the thug's
+  game sends a punch on our hero to our game, so this works whoever runs
+  the thug). `HeroDefense` is a child node of every hero.
+- **Co-op.** `PlayerSync.MODES` gained `Dodge` and `Block` (the roll and the
+  guard show on the copy from the mode, velocity and facing already sent).
+  `Combat.stun_thug` stuns the thug (a copy shows it at once and asks the game
+  running it with `_report_stun`) and `Combat.show_parry` sends the spark and
+  the counter cue to nearby players.
+- **Tuning** lives in `DodgeMode` / `BlockMode` exports and `HeroDefense`
+  constants. A thug's idle spot is now close enough to swing from: it parked
+  just outside `ATTACK_RANGE` and never attacked a hero standing still (as
+  when blocking).
+- Test: `res://tests/dodge_counter_test.tscn` (a flat test street, no tiles).
+  Video: `-- --demo=dodge` (see Launch options).
+
 ## 4. All five boroughs and bridges (done)
 
 - **Data:** citywide buildings (1.08M footprints), streets, parks, lakes and
@@ -2500,6 +2549,8 @@ deployed); in a computer's browser the co-op menu links to it.
   `tools/cloudflare/.dev.vars`, gitignored); $0.05/GB after 1,000 GB free.
 - Tests (headless): `godot --headless --path . res://tests/hero_moves_test.tscn`,
   `res://tests/combat_test.tscn`, `res://tests/streaming_test.tscn`,
+  `res://tests/dodge_counter_test.tscn` (dodge, block, parry and counter on a
+  flat test street, no tiles needed),
   `res://tests/coop_test.tscn`, `res://tests/coop_migration_test.tscn`,
   `res://tests/coop_reconnect_test.tscn` and
   `res://tests/coop_public_test.tscn` (they run the signaling server, so
@@ -2526,7 +2577,7 @@ deployed); in a computer's browser the co-op menu links to it.
 - Launch options (URL or `-- --name=value` on desktop): `?cam=x,y,z,yaw,pitch`
   free camera, `?spawn=x,y,z,yaw` hero start, `?stats` the stats text
   (also on phones) and console stats, `?quality=low|medium|high`,
-  `?mute=1|0`, `?touch=1|0`, `?time=HH:MM`, `?peds=N`, `?gangs=N`, `?traffic=N`, `?trains=N` (0: none), `?demo` / `?demo=fight` / `?demo=city` / `?demo=new` scripted tours for videos,
+  `?mute=1|0`, `?touch=1|0`, `?time=HH:MM`, `?peds=N`, `?gangs=N`, `?traffic=N`, `?trains=N` (0: none), `?demo` / `?demo=fight` / `?demo=dodge` (dodge, parry and counter, with the HUD) / `?demo=city` / `?demo=new` scripted tours for videos,
   `?host` / `?join=CODE` co-op (a private game), `?solo=1` play alone (no
   public game), `?public=1` join the public game even headless or from a
   script (headless Chrome), `?signal=wss://...` signaling server
