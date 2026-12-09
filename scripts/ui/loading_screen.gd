@@ -8,12 +8,13 @@ extends Control
 ## under the NamePrompt, so a name can be picked meanwhile; the world draws
 ## behind it all along, so shaders are ready when it lifts.
 ##
-## Everything stays visible while the NamePrompt is up: on a short wide screen
-## (a phone on its side) the prompt takes the right half and the title, bar and
-## status move into the left half (make_room_for_prompt); on a narrow one
-## (portrait) the column is as wide as the screen. All its text is at least
+## Everything stays visible while the NamePrompt is up: the prompt works out
+## where it goes and tells this the free part of the screen (set_room), and
+## the title, bar, status and tip fit into that, shrinking and dropping the
+## title and tip if it's tiny. All its text is at least
 ## 4.5:1 against the background (the prompt doesn't dim it). The tip changes
-## every TIP_TIME seconds, or at a click or tap; with the browser's
+## every TIP_TIME seconds, or at a click or tap (also outside the prompt's
+## box: it passes those on, advance_tip); with the browser's
 ## prefers-reduced-motion it only changes at a click or tap, and the spinner,
 ## the bar's easing and the fade-out stand still.
 
@@ -53,7 +54,9 @@ var _tip: Label
 var _spinner: Control
 var _title: Label
 var _column: VBoxContainer
-var _prompt_open := false
+## The part of the screen the title, bar and status fit in; no area is all of it.
+var _room := Rect2()
+var _last_advance_msec := -1000
 var _reduced_motion := false
 var _tip_index := 0
 var _tip_changed_at := 0.0
@@ -83,10 +86,10 @@ func use_touch_layout() -> void:
 	_tip.text = _tips[0]
 
 
-## The name prompt is up (or gone): on a short wide screen, move over to the
-## left half for it.
-func make_room_for_prompt(open: bool) -> void:
-	_prompt_open = open
+## The name prompt takes part of the screen: fit into the rest (an empty
+## Rect2 is all of it).
+func set_room(room: Rect2) -> void:
+	_room = room
 	_layout()
 
 
@@ -117,45 +120,62 @@ func _process(delta: float) -> void:
 			_fading = true
 			mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if not _reduced_motion and _time - _tip_changed_at >= TIP_TIME:
-		_next_tip()
+		_tip_index += 1
+		_tip_changed_at = _time
 	_tip.text = _tips[_tip_index % _tips.size()]
 
 
-func _next_tip() -> void:
+## Shows the next tip, for a click or tap. (A tap gives a touch and then the
+## mouse click made from it: one advance.)
+func advance_tip() -> void:
+	var now := Time.get_ticks_msec()
+	if now - _last_advance_msec < 250:
+		return
+	_last_advance_msec = now
 	_tip_index += 1
 	_tip_changed_at = _time
 
 
-## A click or tap on the screen shows the next tip.
 func _on_gui_input(event: InputEvent) -> void:
 	var button := event as InputEventMouseButton
 	var touch := event as InputEventScreenTouch
 	if (button and button.pressed and button.button_index == MOUSE_BUTTON_LEFT) or (touch and touch.pressed):
-		_next_tip()
+		advance_tip()
 
 
-## Title up top and progress low down, in a column as wide as fits (narrow
-## screens), or in the left half while the name prompt takes the right half of
-## a short wide screen.
+## Title up top and progress low down, in a column as wide as fits: the
+## screen's (narrow screens), or the room the name prompt left. Short rooms
+## get a smaller title, then none, and no tip.
 func _layout() -> void:
 	if not _column:
 		return
+	var full := not _room.has_area()
+	var area := Rect2(Vector2.ZERO, size) if full else _room
 	var compact := size.y < COMPACT_HEIGHT and size.x > size.y
-	var beside_prompt := _prompt_open and compact
-	var left := MARGIN
-	var right := size.x - MARGIN
-	if beside_prompt:
-		right = size.x * 0.5 - MARGIN * 0.5
-		left = MARGIN
-	var width := minf(COLUMN_WIDTH, right - left)
-	var middle := (left + right) * 0.5
+	var width := minf(COLUMN_WIDTH, area.size.x - 2.0 * MARGIN)
+	var middle := area.position.x + area.size.x * 0.5
 	_column.anchor_left = 0.0
 	_column.anchor_right = 0.0
+	_column.anchor_top = 0.0
+	_column.anchor_bottom = 0.0
 	_column.offset_left = middle - width * 0.5
 	_column.offset_right = middle + width * 0.5
-	_column.anchor_top = 0.08 if compact else 0.12
-	_column.anchor_bottom = 0.94 if compact else 0.9
-	_title.add_theme_font_size_override("font_size", 40 if compact else 52)
+	if full and not compact:
+		_column.offset_top = size.y * 0.12
+		_column.offset_bottom = size.y * 0.9
+	else:
+		_column.offset_top = area.position.y + maxf(MARGIN, area.size.y * 0.06)
+		_column.offset_bottom = area.end.y - MARGIN
+	var font := 52
+	if compact or not full:
+		font = 40 if width >= 250.0 else 32
+	_title.add_theme_font_size_override("font_size", font)
+	# (Narrow rooms: a smaller status and no spinner, or the row would be wider than they are.)
+	var narrow := width < 250.0
+	_spinner.visible = not narrow
+	_status.add_theme_font_size_override("font_size", 15 if narrow else 18)
+	_title.visible = area.size.y >= 150.0
+	_tip.visible = area.size.y >= 230.0
 
 
 func _build() -> void:

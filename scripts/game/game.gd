@@ -314,7 +314,10 @@ func _add_name_prompt() -> void:
 	_name_prompt.toggled.connect(func(_open: bool) -> void: _update_controls())
 	coop_panel.rename_requested.connect(func() -> void:
 		coop_panel.close()
-		_name_prompt.open())
+		# (Cancel goes back to the menu, to the button that was pressed.)
+		_name_prompt.open(func() -> void:
+			coop_panel.open()
+			coop_panel.focus_rename()))
 	if NamePrompt.needs_name() and not LaunchOptions.has("demo") and not LaunchOptions.has("cam") \
 			and not LaunchOptions.has("screenshot") and DisplayServer.get_name() != "headless":
 		_name_prompt.open()

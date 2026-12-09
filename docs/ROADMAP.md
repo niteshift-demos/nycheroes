@@ -325,7 +325,17 @@ peer can drive one later. Nearby tiles get collision.
     for screen readers, has a visible focus ring, ignores the Enter
     that ends an IME composition, and Esc cancels (WebTextField
     `label` and `cancelled`; the co-op and options boxes get the ring
-    too). `tests/name_prompt_test.tscn`.
+    too). The box places itself and tells the loading screen the room
+    left (`LoadingScreen.set_room`), so both size from the same numbers:
+    centred normally; at the top right with the loading screen's column
+    beside it on short wide screens (down to 568×320); stacked (box on
+    top, no note, loading below) where those can't fit side by side
+    (480×320). Clicks beside the box go to the loading screen (next
+    tip), the scrim is redrawn when the loading screen goes, Tab and
+    Shift+Tab pass between the phone's text box and the buttons (the
+    LineEdit lets go of focus so Godot's IME box doesn't take it back),
+    and Cancel on Change name reopens the co-op menu on that button.
+    `tests/name_prompt_test.tscn`.
   - **Who runs the thugs (host load):** with the host running every thug
     and loading the streets around every hero, players spread across the
     city made the host's game do the city's work. Measured with
@@ -2531,8 +2541,9 @@ deployed); in a computer's browser the co-op menu links to it.
   `res://tests/audio_test.tscn`, `res://tests/options_test.tscn` (the
   options menu and the settings, with a settings file of its own),
   `res://tests/name_prompt_test.tscn` (the name box over the loading
-  screen at 1280×720, 844×390 and 390×844: nothing covered, text
-  contrast, empty names, Tab and focus),
+  screen at 1280×720, 844×390, 667×375, 568×320, 480×320 and 390×844:
+  nothing covered, clicks beside the box, scrim, text contrast, empty
+  names, Tab and focus),
   `res://tests/address_test.tscn` (the Go to box: the projection against
   pyproj's, then the hero sent to the Empire State Building lands on its
   sidewalk facing it; `--online` tries the real searches too) and

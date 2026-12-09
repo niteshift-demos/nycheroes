@@ -6,7 +6,8 @@ extends Node
 ## after the tap, which iOS ignores: browsers only open the keyboard for a box
 ## focused during the tap itself.) What's typed goes to the LineEdit, in
 ## capitals unless `capitals` is off; Enter (the keyboard's Go) submits it
-## and Esc gives `cancelled`. The box is named for screen readers (`label`) and
+## and Esc gives `cancelled`; Tab gives `tabbed` (the page would otherwise take
+## focus off the game, so whatever owns the box moves it on). The box is named for screen readers (`label`) and
 ## shows a focus ring.
 ## One box serves every WebTextField: show one LineEdit with one at a time.
 
@@ -31,7 +32,9 @@ const SETUP_JS := """
 	style.textContent = '#nyc-text-field:focus{border-color:#fff!important;box-shadow:inset 0 0 0 2px #e63232}';
 	document.head.appendChild(style);
 	document.body.appendChild(el);
-	var api = { el: el, onInput: null, onEnter: null, onCancel: null, upper: true };
+	var api = { el: el, onInput: null, onEnter: null, onCancel: null, onTab: null, upper: true };
+	// (A moment later: from a Tab keydown, the browser's own move of focus would come after.)
+	api.focus = function () { setTimeout(function () { el.focus(); }, 0); };
 	api.show = function (x, y, w, h, fontSize, value, placeholder, maxLength, upper, label) {
 		el.setAttribute('aria-label', label || placeholder || 'Text');
 		api.upper = upper !== false;
@@ -64,6 +67,12 @@ const SETUP_JS := """
 		// Korean keyboards) isn't a submit; keyCode 229 is Safari's way of
 		// saying so.
 		if (e.isComposing || e.keyCode === 229) return;
+		if (e.key === 'Tab') {
+			e.preventDefault();
+			el.blur();
+			if (api.onTab) api.onTab(e.shiftKey);
+			return;
+		}
 		if (e.key === 'Escape') {
 			e.preventDefault();
 			el.blur();
@@ -85,6 +94,8 @@ const SETUP_JS := """
 """
 
 signal cancelled
+## Tab (backwards: with Shift) was pressed in the box; it has let go of focus.
+signal tabbed(backwards: bool)
 
 var line_edit: LineEdit
 ## Whether what's typed goes in capitals (room codes do; names don't).
@@ -96,6 +107,7 @@ var _api: JavaScriptObject
 var _input_callback: JavaScriptObject
 var _enter_callback: JavaScriptObject
 var _cancel_callback: JavaScriptObject
+var _tab_callback: JavaScriptObject
 var _shown := false
 var _shown_rect := Rect2()
 
@@ -108,6 +120,11 @@ func _ready() -> void:
 	_input_callback = JavaScriptBridge.create_callback(_on_input)
 	_enter_callback = JavaScriptBridge.create_callback(_on_enter)
 	_cancel_callback = JavaScriptBridge.create_callback(_on_cancel)
+	_tab_callback = JavaScriptBridge.create_callback(_on_tab)
+	# (Godot's own keyboard box would take the focus back from ours.)
+	line_edit.virtual_keyboard_enabled = false
+	# Tabbing to the LineEdit (the game's focus) lands in the box showing over it.
+	line_edit.focus_entered.connect(_focus_box)
 
 
 func _exit_tree() -> void:
@@ -138,6 +155,7 @@ func _process(_delta: float) -> void:
 	_api.onInput = _input_callback
 	_api.onEnter = _enter_callback
 	_api.onCancel = _cancel_callback
+	_api.onTab = _tab_callback
 	# 16 px or more, or iPhones zoom the page in on the box.
 	var font_size := maxf(16.0, line_edit.get_theme_font_size("font_size") * to_screen.get_scale().y / ratio)
 	_api.show(rect.position.x, rect.position.y, rect.size.x, rect.size.y, font_size,
@@ -156,3 +174,20 @@ func _on_enter(args: Array) -> void:
 
 func _on_cancel(_args: Array) -> void:
 	cancelled.emit()
+
+
+func _on_tab(args: Array) -> void:
+	tabbed.emit(bool(args[0]))
+
+
+func _focus_box() -> void:
+	if _shown and _owner == self:
+		_hand_over.call_deferred()
+
+
+## The LineEdit lets go (its editing would turn on Godot's IME box, which
+## takes the browser's focus back every 100 ms), and the HTML box takes it.
+func _hand_over() -> void:
+	if _shown and _owner == self and line_edit.has_focus():
+		line_edit.release_focus()
+		_api.focus()
