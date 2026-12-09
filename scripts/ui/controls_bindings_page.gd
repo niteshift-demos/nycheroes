@@ -55,7 +55,7 @@ func build(touch: bool) -> void:
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		headings.add_child(title)
-	for action: StringName in InputBindings.ACTIONS:
+	for action in InputBindings.available_actions():
 		if action == &"fullscreen" and Device.is_web():
 			continue
 		var row := _row(InputBindings.ACTIONS[action])

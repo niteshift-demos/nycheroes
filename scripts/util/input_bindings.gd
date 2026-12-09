@@ -22,6 +22,7 @@ const ACTIONS := {
 	&"web": "Web swing",
 	&"attack": "Punch / dive attack",
 	&"coop_menu": "Co-op menu",
+	&"go_to": "Go to an address or place",
 	&"options_menu": "Options menu",
 	&"mute": "Toggle sound",
 	&"time_of_day": "Time of day",
@@ -40,6 +41,15 @@ const PAD_BUTTONS := ["A", "B", "X", "Y", "Back", "Guide", "Start", "L3", "R3",
 const PAD_AXES := [["Left stick left", "Left stick right"], ["Left stick up", "Left stick down"],
 	["Right stick left", "Right stick right"], ["Right stick up", "Right stick down"],
 	["", "LT"], ["", "RT"]]
+
+
+## Some gameplay shortcuts are available only in builds that define them.
+static func available_actions() -> Array[StringName]:
+	var actions: Array[StringName] = []
+	for action: StringName in ACTIONS:
+		if InputMap.has_action(action):
+			actions.append(action)
+	return actions
 
 
 ## Returns the current binding labels for one device, in display order.
@@ -87,7 +97,7 @@ static func reset() -> void:
 static func apply(saved: Variant) -> void:
 	var effective := {}
 	var defaults := {}
-	for action: StringName in ACTIONS:
+	for action in available_actions():
 		var definition: Dictionary = ProjectSettings.get_setting("input/" + action)
 		var events: Array = definition.events.duplicate()
 		if OS.has_feature("web") and action in [&"fullscreen", &"debug_free_camera"]:
@@ -130,7 +140,7 @@ static func rebind(action: StringName, source: Source, event: InputEvent) -> Str
 				JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]) or
 			(binding is Vector2i and binding.x in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y])):
 		return "Choose a control that leaves menu navigation available."
-	for other: StringName in ACTIONS:
+	for other in available_actions():
 		if other == action:
 			continue
 		for existing in InputMap.action_get_events(other):

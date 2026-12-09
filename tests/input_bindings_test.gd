@@ -65,6 +65,18 @@ func _ready() -> void:
 	_check(InputBindings.toggles(&"sprint") and not InputBindings.toggles(&"fly_toggle"),
 		"hold and toggle modes persist")
 
+	# The Go to shortcut appears once the project defines its action.
+	_check(not InputBindings.available_actions().has(&"go_to") or InputMap.has_action(&"go_to"),
+		"the binding list skips actions absent from this build")
+	if not InputMap.has_action(&"go_to"):
+		ProjectSettings.set_setting("input/go_to", {"events": [_key(KEY_G)]})
+		InputMap.add_action(&"go_to")
+		InputBindings.apply(Settings.get_value(InputBindings.BINDINGS, {}))
+	_check(InputBindings.available_actions().has(&"go_to") and InputBindings.pressed(_key(KEY_G), &"go_to"),
+		"the Go to shortcut appears with its project default when available")
+	_check(_bind_key(&"go_to", _key(KEY_V)).is_empty() and InputBindings.pressed(_key(KEY_V), &"go_to"),
+		"Go to uses the same remapping as the other shortcuts")
+
 	InputBindings.reset()
 	Settings.use_file(SETTINGS_FILE)
 	_check(InputBindings.pressed(j, &"attack") and InputBindings.pressed(attack_button, &"attack")

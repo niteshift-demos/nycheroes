@@ -51,7 +51,7 @@ func use_touch_layout() -> void:
 func _keyboard_tips() -> Array[String]:
 	var source := InputBindings.Source.KEYBOARD if Input.get_connected_joypads().is_empty() else InputBindings.Source.GAMEPAD
 	var binding := func(action: StringName) -> String: return InputBindings.binding_label(action, source)
-	return [
+	var tips: Array[String] = [
 		"%s for super speed. Run into thugs to bowl them over." % binding.call(&"sprint"),
 		("%s starts and releases a super jump charge." if InputBindings.toggles(&"jump") else
 			"Hold %s to charge a super jump.") % binding.call(&"jump"),
@@ -62,6 +62,9 @@ func _keyboard_tips() -> Array[String]:
 		"%s punches on the ground and dives in the air." % binding.call(&"attack"),
 		"%s opens co-op. %s opens options." % [binding.call(&"coop_menu"), binding.call(&"options_menu")],
 	]
+	if InputMap.has_action(&"go_to"):
+		tips.append("%s opens Go to. Enter an address or place to travel there." % InputBindings.binding_label(&"go_to"))
+	return tips
 
 
 func _process(delta: float) -> void:
