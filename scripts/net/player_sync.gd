@@ -12,6 +12,8 @@ extends Node
 
 ## The host put our hero next to its own (world position).
 signal placed_by_host(world_position: Vector3, facing: float)
+## A peer collected a token. This drives a transient effect on our client.
+signal landmark_pickup_seen(peer: int, id: String, world_position: Vector3)
 
 const HERO_SCENE := preload("res://scenes/hero/hero.tscn")
 const SEND_INTERVAL := 0.05
@@ -46,6 +48,7 @@ const JOIN_SPACING := 3.0
 ## Copies of the other players' heroes, by player number.
 var remote_heroes := {}
 var _snapshots := {}  # player number -> SnapshotBuffer
+var _landmark_effect_at: Dictionary[int, int] = {}
 var _animations := {}  # player number -> their copy's AnimationPlayer
 var _send_cooldown := 0.0
 var _sends := 0
@@ -184,6 +187,7 @@ func _add_player(id: int) -> void:
 
 
 func _remove_player(id: int) -> void:
+	_landmark_effect_at.erase(id)
 	var copy: Hero = remote_heroes.get(id)
 	if copy:
 		Combat.unregister_hero(copy)  # right away: nothing more is sent to this player
@@ -258,3 +262,27 @@ func _apply_remote_appearance(id: int, value: Dictionary) -> bool:
 	if animator.appearance != profile:
 		animator.set_appearance(profile)
 	return true
+
+
+## Reliable so peers see the pickup even if a movement snapshot drops.
+func send_landmark_pickup(id: String, world_position: Vector3) -> void:
+	if not Net.is_online():
+		return
+	for peer in Net.peers():
+		if _is_near(peer):
+			_landmark_pickup.rpc_id(peer, id, world_position)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _landmark_pickup(id: String, world_position: Vector3) -> void:
+	var sender := multiplayer.get_remote_sender_id()
+	var copy: Hero = remote_heroes.get(sender)
+	if copy == null or id.length() > 32 or not world_position.is_finite():
+		return
+	if copy.world_position().distance_squared_to(world_position) > 100.0 * 100.0:
+		return
+	var now := Time.get_ticks_msec()
+	if now < _landmark_effect_at.get(sender, 0):
+		return
+	_landmark_effect_at[sender] = now + 500
+	landmark_pickup_seen.emit(sender, id, world_position)

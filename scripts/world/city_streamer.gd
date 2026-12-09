@@ -526,11 +526,12 @@ func train_tracks() -> Dictionary:
 
 ## Height of the first surface (ground, roof or bridge) straight down from
 ## `search_from` meters above a world position (from the sky by default), or
-## NAN if nothing there has loaded with collision yet.
-func ground_height_at(world_position: Vector3, search_from := INF) -> float:
+## NAN if nothing there has loaded with collision yet. A caller placing an
+## object over water can include WATER_LAYER in the search.
+func ground_height_at(world_position: Vector3, search_from := INF, mask := COLLISION_LAYER) -> float:
 	var start_y := minf(world_position.y + search_from, WorldOrigin.CEILING + 50.0)
 	var top := WorldOrigin.to_local(Vector3(world_position.x, start_y, world_position.z))
-	var query := PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * (start_y + 100.0), COLLISION_LAYER)
+	var query := PhysicsRayQueryParameters3D.create(top, top + Vector3.DOWN * (start_y + 100.0), mask)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	return hit.position.y if hit else NAN
 

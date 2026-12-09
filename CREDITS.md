@@ -34,6 +34,14 @@ lines below wherever a license asks for one (the aerial photos do).
 - **Bridge tower positions and some towers' massing** (placement and setback
   heights for towers newer than the city's 3-D model): © OpenStreetMap
   contributors (ODbL), https://www.openstreetmap.org/copyright.
+- **Landmark tokens:** manually placed using the game’s city model and
+  the map references above. Pickup facts are original summaries based on
+  the City’s [landmark records](https://www.nyc.gov/site/lpc/designations/maps.page),
+  [NYC Parks](https://www.nycgovparks.org/), [NYC DOT](https://www.nyc.gov/html/dot/html/infrastructure/bridges.shtml)
+  and [National Park Service](https://www.nps.gov/stli/learn/historyculture/index.htm)
+  histories. The Parachute Jump’s coordinates are from the
+  [Historic American Engineering Record](https://loc.gov/pictures/item/ny2045/)
+  (U.S. Government work). The token meshes are generated in code and use the existing sound bank.
 - **Address search** (the options menu's Go to box, looked up while
   playing): NYC Planning Labs GeoSearch (https://geosearch.planninglabs.nyc,
   from the city's Property Address Directory), and for ZIP codes

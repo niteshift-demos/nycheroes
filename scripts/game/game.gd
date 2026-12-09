@@ -94,6 +94,7 @@ func _ready() -> void:
 	add_child(quality)
 	quality.apply(time_of_day.sun, get_world_3d().environment, city, get_node("Crowd") as CrowdManager, encounters,
 		get_node_or_null("Traffic") as Traffic, get_node_or_null("Trains") as Trains, time_of_day)
+	_add_landmark_hunt()
 	_add_options(quality)
 	_add_loading_screen()
 	_add_name_prompt()
@@ -232,8 +233,26 @@ func _plays_public() -> bool:
 	return Net.uses_webrtc()
 
 
+func _add_landmark_hunt() -> void:
+	var hunt := LandmarkHunt.new()
+	hunt.name = "LandmarkHunt"
+	hunt.hero = hero
+	hunt.city = city
+	hunt.players = players
+	hunt.practice = LaunchOptions.has("demo")
+	add_child(hunt)
+	var token_hud := LandmarkHud.new()
+	token_hud.hunt = hunt
+	hud.add_child(token_hud)
+
+
 func _start_demo() -> void:
 	player_input.process_mode = Node.PROCESS_MODE_DISABLED
+	if LaunchOptions.get_string("demo") == "collectibles":
+		var tour := LandmarkDemo.new()
+		tour.game = self
+		add_child(tour)
+		return
 	hud.visible = false
 	var director := DemoDirector.new()
 	director.game = self

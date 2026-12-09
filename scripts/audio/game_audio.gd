@@ -263,9 +263,10 @@ static func can_play() -> bool:
 ## Whether there's an audio output. Without one (the dummy driver: headless
 ## tests) everything is worked out as usual, but no player is started: a
 ## sound still playing when a test quits would be reported as leaked.
+## Movie Maker uses its dummy driver to capture audio into the video.
 static func audible() -> bool:
 	if _audible == -1:
-		_audible = 0 if AudioServer.get_driver_name() == "Dummy" else 1
+		_audible = 1 if AudioServer.get_driver_name() != "Dummy" or OS.has_feature("movie") else 0
 	return _audible == 1
 
 
