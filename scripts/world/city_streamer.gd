@@ -244,6 +244,8 @@ class Tile:
 	## How busy its sidewalks are, per BUSY_CELL square (rows of z), lod0 only,
 	## while loaded.
 	var busy := PackedFloat32Array()
+	## Signed corners and shop fronts for street dispatches, while this tile is loaded.
+	var crime_landmarks := {}
 	## The aerial photo's state for the current node.
 	var photo := Photo.NONE
 
@@ -464,6 +466,22 @@ func lanes_near(world_position: Vector3, radius: float) -> Array[PackedVector3Ar
 			for n in tile.lanes.size():
 				if tile.lane_bounds[n].intersects(around, true):
 					found.append(tile.lanes[n])
+	return found
+
+
+## The near tiles overlapping a dispatch search, using the existing world-space
+## props and traffic lanes. Tile storage stays private to the streamer.
+func crime_tiles_near(center: Vector3, radius: float) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	if _levels.is_empty():
+		return found
+	var size: float = _levels[LEVEL_NEAR]["size"]
+	var by_coord: Dictionary = _levels[LEVEL_NEAR]["by_coord"]
+	for j in range(floori((center.z - radius) / size), floori((center.z + radius) / size) + 1):
+		for i in range(floori((center.x - radius) / size), floori((center.x + radius) / size) + 1):
+			var tile: Tile = by_coord.get(Vector2i(i, j))
+			if tile and tile.node and not tile.crime_landmarks.is_empty():
+				found.append({landmarks = tile.crime_landmarks, roads = tile.traffic_lanes})
 	return found
 
 
@@ -925,6 +943,7 @@ func _add_tile_surface(tile: Tile, node: Node3D, surface: Dictionary) -> void:
 		tile.prop_count = _props.add_to(node, surface, tile.level)
 		if near:
 			tile.busy = _busy_squares(surface, tile.size)
+			tile.crime_landmarks = CrimeSites.read_landmarks(surface, node.position)
 		return
 	if surface.kind == CityTileDecoder.SURFACE_MARKINGS:
 		# Paint on the road, without collision or shadows.
@@ -1110,6 +1129,7 @@ func _unload(tile: Tile) -> void:
 	tile.node = null
 	tile.lanes.clear()
 	tile.lane_bounds.clear()
+	tile.crime_landmarks.clear()
 	if not tile.traffic_lanes.is_empty():
 		tile.traffic_lanes.clear()
 		tile.traffic_info = PackedFloat32Array()

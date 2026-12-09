@@ -71,6 +71,7 @@ var _touch_controls: TouchControls
 var _options: OptionsPanel
 var _name_prompt: NamePrompt
 var _loading: LoadingScreen
+var _crime_dispatch: CrimeDispatch
 
 
 func _enter_tree() -> void:
@@ -94,6 +95,7 @@ func _ready() -> void:
 	add_child(quality)
 	quality.apply(time_of_day.sun, get_world_3d().environment, city, get_node("Crowd") as CrowdManager, encounters,
 		get_node_or_null("Traffic") as Traffic, get_node_or_null("Trains") as Trains, time_of_day)
+	_add_crime_dispatch()
 	_add_options(quality)
 	_add_loading_screen()
 	_add_name_prompt()
@@ -232,7 +234,27 @@ func _plays_public() -> bool:
 	return Net.uses_webrtc()
 
 
+func _add_crime_dispatch() -> void:
+	_crime_dispatch = CrimeDispatch.new()
+	_crime_dispatch.name = "CrimeDispatch"
+	_crime_dispatch.hero = hero
+	_crime_dispatch.city = city
+	_crime_dispatch.encounters = encounters
+	add_child(_crime_dispatch)
+	var scanner := CrimeHud.new()
+	scanner.dispatch = _crime_dispatch
+	scanner.game_hud = hud.get_node_or_null("GameHud") as GameHud
+	hud.add_child(scanner)
+	hud.move_child(scanner, coop_panel.get_index())
+
+
 func _start_demo() -> void:
+	if LaunchOptions.get_string("demo") == "crimes":
+		var crime_demo := CrimeDemo.new()
+		crime_demo.game = self
+		crime_demo.dispatch = _crime_dispatch
+		add_child(crime_demo)
+		return
 	player_input.process_mode = Node.PROCESS_MODE_DISABLED
 	hud.visible = false
 	var director := DemoDirector.new()
