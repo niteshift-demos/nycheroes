@@ -2398,6 +2398,79 @@ deployed); in a computer's browser the co-op menu links to it.
   moved in. Pointer lock can't be checked there (headless Chrome never
   grants it). The other tests pass as before.
 
+## Civilian rescues (done; added 2026-12-09)
+
+- **The event:** every 90-150 s (the first after 25-45 s) while the hero is
+  on the street level and on their feet or in the air (not in the water,
+  not knocked out, not above 150 m), someone ends up on a rooftop ledge
+  near the hero. `scripts/game/rescue_director.gd` looks for it a few
+  rooftops per physics tick: a random spot 40-120 m away (mostly ahead of
+  the camera) is cast down onto a roof, and a walk over the flat roof
+  toward the hero finds the edge, a drop of at least 5 m. It must fall
+  16-160 m to the street (also looked for by casting down), with nothing in
+  the way of the fall. Nothing found in 40 samples, or the hero too high
+  up: it tries again 8 s later.
+- **Alert:** `scripts/ui/rescue_hud.gd` (under the menus): the banner
+  "CIVILIAN IN DANGER" with the seconds left, a red marker (an arrow over
+  them on screen, or at the screen's edge, with the distance), a scream, and
+  a notice. The civilian stands on the ledge (a frightened waving animation)
+  for 12 s.
+- **Catching:** there's no button: coming within 3 m of the civilian's
+  middle picks them up, whether on the ledge (running or flying up to it) or
+  in the air once they've slipped, however the hero got there: flying
+  through them, swinging, a super jump. The hero's path since the last
+  physics tick counts (flight is 2.5 m a tick at full boost), so a hero can't
+  fly through one without catching them. A slipped civilian falls at 22 m/s
+  at most, flailing, with a scream. A missed catch ends on the street (a
+  ragdoll, "TOO LATE!", a notice, the nearby crowd runs), and the next
+  rescue comes later.
+- **Carrying:** the civilian lies across the hero's arms (drawn at the
+  hero's smoothed position, so it doesn't jitter), in every mode: running,
+  flying, swinging, punching. The marker turns green and points at the
+  ambulance. A knocked-out hero puts them down; they wait (45 s) to be
+  picked up again.
+- **The ambulance** (`scripts/game/rescue_drop_zone.gd`): chosen when the
+  rescue starts, on a sidewalk lane 90-260 m from the ledge (the walking
+  lanes the pedestrians use; the lane's ground checked to be loaded and not
+  a roof): boxes and unlit materials only (no new assets or shaders), with
+  flashing red and blue lights, a pulsing ring and a green beacon 45 m
+  high. Handing over within 5 m (and up to 14 m above it) counts, so a
+  flyby works.
+- **Reward:** the civilian dances for 4 s, confetti, the "RESCUED!" toast, a
+  count ("Rescued: N" next to the thug count) and 30 health back.
+- **Co-op:** every game runs its own rescues for its own hero, so there's no
+  shared state to agree on. The rescuer's game sends the civilian's state
+  (`[state, feet, facing, tilt]`, 10 times a second, unreliable) to the
+  players near it (`Combat.players_near`), who show a puppet of the
+  civilian (`RescueCivilian.puppet`, smoothed), including the carry and the
+  ragdoll; a reliable message ends it, with the cheer, the confetti and the
+  notice "Player 2 rescued a civilian!". Puppets nobody has heard from in 3 s
+  go. No new hero state (nothing added to `PlayerSync`): other players see
+  the carried civilian because it's the civilian that moves. The `Rescue`
+  node's name and path must match in every game for the RPCs.
+- **Controls:** none to learn, so keyboard, gamepad and touch all work the
+  same; the HUD keeps clear of touch buttons and notches.
+- **Launch options:** `?rescue=0` turns it off; `?rescue=SECONDS` brings the
+  first one in 0.4 times that and then one every SECONDS; `?rescue_demo=1`
+  plays one by itself for a video (`scripts/game/rescue_demo.gd`: flies to the
+  ledge, catches the civilian as they fall, carries them to the ambulance;
+  quits when recording with `--write-movie`).
+- **Tested:** `tests/rescue_test.tscn` (no tiles needed: a made-up 40 m
+  building by a street): the ledge is found on the roof's edge facing the
+  hero and the fall measured to the street; an unreached civilian slips,
+  falls and lands (a miss); reaching them on the ledge and flying through
+  them in mid-air (between two ticks) both pick them up; a carried
+  civilian rides in the arms, is put down by a knockout and picked up
+  again; handing over counts, heals and sets the toast; a rescue survives a
+  floating-origin shift; the co-op state round-trips and refuses junk.
+  Sounds are the sound bank's (scream, the hero's powerup, body fall); a
+  proper crowd cheer would need a new sound.
+- **Left:** the water: a civilian stranded in the sea or a lake, to pick up
+  and carry ashore (needs the shoreline: the tiles don't have it as
+  collision); other players helping with someone else's rescue (the
+  civilian is shown to them, but only the rescuer's game can catch them);
+  a real crowd cheer sound.
+
 ## Constraints
 
 - **Browser first, WebGL 2.** Godot web builds use the Compatibility renderer;
@@ -2510,7 +2583,8 @@ deployed); in a computer's browser the co-op menu links to it.
   players far off cost a host's frames, physics and memory),
   `res://tests/audio_test.tscn`, `res://tests/options_test.tscn` (the
   options menu and the settings, with a settings file of its own),
-  `res://tests/address_test.tscn` (the Go to box: the projection against
+  `res://tests/rescue_test.tscn` (civilian rescues on a made-up block; no
+  tiles needed) and `res://tests/address_test.tscn` (the Go to box: the projection against
   pyproj's, then the hero sent to the Empire State Building lands on its
   sidewalk facing it; `--online` tries the real searches too) and
   `res://tests/traffic_test.tscn` (75 s of
@@ -2526,7 +2600,7 @@ deployed); in a computer's browser the co-op menu links to it.
 - Launch options (URL or `-- --name=value` on desktop): `?cam=x,y,z,yaw,pitch`
   free camera, `?spawn=x,y,z,yaw` hero start, `?stats` the stats text
   (also on phones) and console stats, `?quality=low|medium|high`,
-  `?mute=1|0`, `?touch=1|0`, `?time=HH:MM`, `?peds=N`, `?gangs=N`, `?traffic=N`, `?trains=N` (0: none), `?demo` / `?demo=fight` / `?demo=city` / `?demo=new` scripted tours for videos,
+  `?mute=1|0`, `?touch=1|0`, `?time=HH:MM`, `?peds=N`, `?gangs=N`, `?traffic=N`, `?trains=N` (0: none), `?demo` / `?demo=fight` / `?demo=city` / `?demo=new` scripted tours for videos, `?rescue=0|SECONDS` civilian rescues off, or one every that many seconds, `?rescue_demo=1` a scripted rescue for a video,
   `?host` / `?join=CODE` co-op (a private game), `?solo=1` play alone (no
   public game), `?public=1` join the public game even headless or from a
   script (headless Chrome), `?signal=wss://...` signaling server

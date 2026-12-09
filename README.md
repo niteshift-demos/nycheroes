@@ -20,7 +20,8 @@ Windows and Mac versions are on the site's download page.
   city soundscape.
 - **The hero:** running, super speed, charged super jumps, flight, web
   swinging, swimming, punch combos, dive attacks and landing slams; a
-  customizable look and outfit.
+  customizable look and outfit; and every so often a civilian slips off a
+  rooftop ledge: catch them in mid-air and carry them to the ambulance.
 - **Co-op:** one big public game by default, or a private game with a code.
   Peers connect over WebRTC (relayed through TURN when they must).
 
@@ -39,6 +40,7 @@ Windows and Mac versions are on the site's download page.
 | Co-op menu | M | |
 | Hero and options | O or Esc | |
 | Time of day | T | |
+| Rescue a civilian | Fly, swing or run into them (no key) | |
 
 Phones and tablets get touch controls.
 

@@ -95,6 +95,7 @@ func _ready() -> void:
 	quality.apply(time_of_day.sun, get_world_3d().environment, city, get_node("Crowd") as CrowdManager, encounters,
 		get_node_or_null("Traffic") as Traffic, get_node_or_null("Trains") as Trains, time_of_day)
 	_add_options(quality)
+	_add_rescues()
 	_add_loading_screen()
 	_add_name_prompt()
 	if not Device.is_web() and bool(Settings.get_value("fullscreen", false)) and not LaunchOptions.has("screenshot"):
@@ -295,6 +296,25 @@ func _update_controls() -> void:
 		and not (_name_prompt and _name_prompt.visible)
 
 
+## Civilian rescues (RescueDirector). Named alike in every game, for its RPCs.
+func _add_rescues() -> void:
+	var rescues := RescueDirector.new()
+	rescues.name = "Rescue"
+	rescues.hero = hero
+	rescues.city = city
+	rescues.hud = hud
+	add_child(rescues)
+	if LaunchOptions.has("rescue_demo"):  # a scripted rescue for videos
+		player_input.process_mode = Node.PROCESS_MODE_DISABLED
+		var demo := RescueDemo.new()
+		demo.game = self
+		demo.hero = hero
+		demo.camera = hero_camera
+		demo.city = city
+		demo.director = rescues
+		add_child(demo)
+
+
 ## The loading screen (see the top), over the HUD and menus but the name prompt.
 func _add_loading_screen() -> void:
 	if LaunchOptions.has("cam") or LaunchOptions.has("screenshot") or DisplayServer.get_name() == "headless":
@@ -315,7 +335,8 @@ func _add_name_prompt() -> void:
 	coop_panel.rename_requested.connect(func() -> void:
 		coop_panel.close()
 		_name_prompt.open())
-	if NamePrompt.needs_name() and not LaunchOptions.has("demo") and not LaunchOptions.has("cam") \
+	if NamePrompt.needs_name() and not LaunchOptions.has("demo") and not LaunchOptions.has("rescue_demo") \
+			and not LaunchOptions.has("cam") \
 			and not LaunchOptions.has("screenshot") and DisplayServer.get_name() != "headless":
 		_name_prompt.open()
 
