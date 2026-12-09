@@ -7,6 +7,10 @@ const START := Vector3(20.0, 15.0, -45.0)
 const INTO_WALL := Vector3.LEFT
 const WALL_YAW := PI * 0.5
 const TAKE_LENGTH := 11.0
+## Re-aim before the kick to leave the wall toward the open plaza.
+const TRAVERSE_START := 0.61
+const TRAVERSE_END := 1.23
+const KICK_TIME := 1.34
 
 var game: Game
 var _hero: Hero
@@ -90,21 +94,24 @@ func _traverse(wall: WallRunMode) -> void:
 	if not _wall_seen or wall:
 		_hero.input.sprint_held = true
 		if wall:
-			_hero.input.move = Vector3.UP.cross(wall.normal) if _on_wall > 0.68 else -wall.normal
+			_hero.input.move = Vector3.UP.cross(wall.normal) \
+				if _on_wall > TRAVERSE_START and _on_wall < TRAVERSE_END else -wall.normal
 		else:
 			_hero.input.move = INTO_WALL
-		_hero.input.jump_held = _on_wall > 1.58
+		_hero.input.jump_held = _on_wall > KICK_TIME
 		if _hero.input.jump_held:
 			_show("Jump to kick away", "kick")
-		elif _on_wall > 0.68:
+		elif _on_wall > TRAVERSE_START:
 			_show("Steer sideways to run along", "traverse")
 		else:
 			_show("Sprint into the facade", "approach")
 	elif _phase == "kick":
 		_show("Jump to kick away", "airborne")
+	elif _phase == "airborne" and _hero.is_on_floor():
+		_show("Back on the street", "street")
 	# Look across the facade before the kick, with the spring arm out of the
 	# next section of the building when the hero clears the billboard.
-	_camera.yaw = WALL_YAW + lerpf(0.64, 0.15, smoothstep(0.35, 1.5, _on_wall))
+	_camera.yaw = WALL_YAW + lerpf(0.64, 0.36, smoothstep(0.35, KICK_TIME, _on_wall))
 	if _phase == "airborne":
 		_camera.pitch = lerpf(_camera.pitch, -0.29, 0.035)
 
