@@ -21,6 +21,9 @@ Windows and Mac versions are on the site's download page.
 - **The hero:** running, super speed, charged super jumps, flight, web
   swinging, swimming, punch combos, dive attacks and landing slams; a
   customizable look and outfit.
+- **Landmark tokens:** find 50 glowing tokens around New York, from Central
+  Park to the Statue of Liberty’s torch. Walk or fly through a token to
+  collect it and discover a fact about the landmark.
 - **Co-op:** one big public game by default, or a private game with a code.
   Peers connect over WebRTC (relayed through TURN when they must).
 
@@ -36,6 +39,7 @@ Windows and Mac versions are on the site's download page.
 | Toggle flight | F | Y |
 | Web | E or right mouse | Right trigger |
 | Attack | Left mouse | X |
+| Collect a landmark token | Move through it | Move through it |
 | Co-op menu | M | |
 | Hero and options | O or Esc | |
 | Time of day | T | |

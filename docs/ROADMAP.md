@@ -20,6 +20,7 @@ and play co-op with browser players.
 | 7 | Phones and tablets | Done in emulation; real phones to check |
 | 8 | Overpasses and missing bridges | Done (raised roads, the Kosciuszko, real tower positions, elevated railways and their trains) |
 | 9 | Mac and Windows versions | Done (Windows run and tested; the Mac app built and checked, not run: no Mac); notarizing and signing left |
+| 10 | Landmark tokens | 50 hidden pickups across all five boroughs |
 
 ## 1. Manhattan you can fly around (done)
 
@@ -2398,6 +2399,26 @@ deployed); in a computer's browser the co-op menu links to it.
   moved in. Pointer lock can't be checked there (headless Chrome never
   grants it). The other tests pass as before.
 
+## 10. Landmark tokens
+
+- Fifty hidden tokens span all five boroughs. LandmarkCatalog projects each
+  latitude and longitude through Geo. Spires, towers and the Statue of
+  Liberty’s torch have fixed altitudes. Other tokens sit above the first
+  city surface or water and appear once their tile loads.
+- Move through the shimmer to collect the token with existing keyboard,
+  gamepad or touch movement. A soft nearby chime and a HUD hint signal
+  when there's a token within reach. A successful pickup sends out sparks,
+  increments the counter and shows a short fact about the landmark.
+- LandmarkHunt checks the hero’s movement between physics ticks and checks
+  for city geometry between the hero and the token. It keeps placement
+  in world meters so origin shifts preserve the sweep.
+- Settings saves stable token IDs locally. PlayerSync reliably relays the
+  pickup effect to nearby peers, who still collect their own copy of each
+  token. The new RPC requires peers to be on the same co-op protocol version.
+- `?demo=collectibles` or `-- --demo=collectibles` flies the hero through
+  the Empire State Building, Statue of Liberty and Brooklyn Bridge pickups.
+  The tour uses a fresh collection and leaves the player's save alone.
+
 ## Constraints
 
 - **Browser first, WebGL 2.** Godot web builds use the Compatibility renderer;
@@ -2499,7 +2520,9 @@ deployed); in a computer's browser the co-op menu links to it.
   `TURN_KEY_ID` / `TURN_KEY_API_TOKEN` (for `wrangler dev`, in
   `tools/cloudflare/.dev.vars`, gitignored); $0.05/GB after 1,000 GB free.
 - Tests (headless): `godot --headless --path . res://tests/hero_moves_test.tscn`,
-  `res://tests/combat_test.tscn`, `res://tests/streaming_test.tscn`,
+  `res://tests/combat_test.tscn`, `res://tests/landmark_hunt_test.tscn`
+  (token placement, pickup, origin shifts, Settings and peer effects),
+  `res://tests/streaming_test.tscn`,
   `res://tests/coop_test.tscn`, `res://tests/coop_migration_test.tscn`,
   `res://tests/coop_reconnect_test.tscn` and
   `res://tests/coop_public_test.tscn` (they run the signaling server, so
@@ -2526,7 +2549,7 @@ deployed); in a computer's browser the co-op menu links to it.
 - Launch options (URL or `-- --name=value` on desktop): `?cam=x,y,z,yaw,pitch`
   free camera, `?spawn=x,y,z,yaw` hero start, `?stats` the stats text
   (also on phones) and console stats, `?quality=low|medium|high`,
-  `?mute=1|0`, `?touch=1|0`, `?time=HH:MM`, `?peds=N`, `?gangs=N`, `?traffic=N`, `?trains=N` (0: none), `?demo` / `?demo=fight` / `?demo=city` / `?demo=new` scripted tours for videos,
+  `?mute=1|0`, `?touch=1|0`, `?time=HH:MM`, `?peds=N`, `?gangs=N`, `?traffic=N`, `?trains=N` (0: none), `?demo` / `?demo=fight` / `?demo=city` / `?demo=new` / `?demo=collectibles` scripted tours for videos,
   `?host` / `?join=CODE` co-op (a private game), `?solo=1` play alone (no
   public game), `?public=1` join the public game even headless or from a
   script (headless Chrome), `?signal=wss://...` signaling server
