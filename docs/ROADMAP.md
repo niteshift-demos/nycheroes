@@ -2398,6 +2398,81 @@ deployed); in a computer's browser the co-op menu links to it.
   moved in. Pointer lock can't be checked there (headless Chrome never
   grants it). The other tests pass as before.
 
+## Ring races (done; added 2026-12-09)
+
+Time trials through the city: floating rings to fly, swing or speed
+through, from a glowing start beacon, against a clock and your own best.
+
+- **Courses** (`scripts/race/race_course.gd`, `RaceCourse.all()`): four,
+  placed from latitude and longitude (`Geo`) at altitudes that clear the
+  rooftops. *Times Square to Empire State* (5 rings, 2.9 km: Bryant Park,
+  Herald Square, Madison Square Park, then up to the Empire State's mast;
+  its beacon stands up Seventh Avenue, off the hero's start), *Brooklyn
+  Bridge Run* (6 rings over both granite towers and the main span, on the
+  line through the towers' OpenStreetMap positions as `bridges.py` has
+  them), *Central Park Loop* (8 rings from Grand Army Plaza round the park
+  and back) and *Downtown Canyon Climb* (5 rings from Battery Park up to
+  above One World Trade Center). A ring is 16 m in radius, wide for
+  swinging's looseness. Each course has medal speeds (average m/s over the
+  route; a straight flight through every ring boosting manages about 140).
+- **Starting:** a tall beam of light and two turning rings mark each start
+  (drawn within 4 km; the ground under it is found once its tile loads).
+  Fly, run or swing into it and the clock starts: no countdown, leave at
+  your speed. Within 150 m the HUD says what the course is and your best;
+  a marker points to the nearest start within 2.5 km. Leave the beacon by
+  40 m after a race to arm it again; flying back into it mid-race starts
+  over.
+- **Racing:** the next ring is bright cyan with a beam of its own and a
+  faint glowing face, the two after it are faint, the last is gold; passing
+  one flashes it, plays a rising two-note ding (synthesized in code, on the
+  UI bus; no sound files) and takes the split. A ring counts when the
+  hero's path in a physics tick crosses its plane inside its radius (plus
+  1.5 m), whichever way, with the crossing time interpolated inside the
+  tick: boosts at 190 m/s can't skip a ring, and a floating-origin shift
+  changes nothing (it's all world positions). Rings come in order. A ring
+  with a building inside it is lifted 20 m at a time once its streets have
+  loaded (sphere of 12 m, up to 16 lifts), so none is ever walled in.
+- **HUD** (`scripts/race/race_hud.gd`, under the menus, drawing only;
+  the race's block sits under the debug text when that shows):
+  the timer, "RING 3 / 5", the last split against your best (green ahead,
+  red behind), your best, an arrow that points to the next ring like a
+  compass (up is where the camera looks) with its distance and height, and
+  a circle on the ring when it's on screen. The finish shows the time, new
+  best or the gap to the best, the medal and the splits for 9 s.
+- **Personal bests:** `Settings` key `race_bests`: course id -> {time,
+  splits}; read back defensively (anything that doesn't fit the course is
+  ignored). Saved on a new best only.
+- **Ending a race without a time:** Backspace or a gamepad's Back button
+  (`race_quit`, added in code like the options menu's action; on touch
+  screens there is no button: a race ends by itself), being knocked out,
+  being taken elsewhere (Go to, or a host placing the hero), 75 s without
+  a ring.
+- **Co-op:** every game times its own race and sends a few reliable RPCs
+  (`RingRace._race_event`: started, each ring with the time, finished with
+  the time, quit; validated, so garbage is ignored). The left of the HUD
+  lists who's on the course and which ring, and everyone's finish times
+  this visit, fastest first; a notice says when someone starts or
+  finishes. Other players' heroes come from `PlayerSync` as ever, so you
+  see them fly the rings.
+- **Controls:** none to learn: no new input but Backspace / Back to quit.
+  Flight (F, Shift to boost), web swinging (E) and super speed on foot
+  all work, being read from the hero's position.
+- **For videos:** `?race_demo=midtown|brooklyn|park|downtown` makes
+  `RaceAutopilot` fly the course (boosting, climbing over buildings in the
+  way), `?race_demo_quit` quits seven seconds after the finish. Record it
+  with Godot's Movie Maker, e.g. `xvfb-run godot --path . --write-movie
+  out.avi --fixed-fps 30 -- --race_demo=midtown --race_demo_quit
+  --tiles_url=https://nycheroes.party/tiles`.
+- **Tested:** `tests/ring_race_test.tscn` (75 checks: the courses' data,
+  formats, bad saved bests, starting, a missed ring, a skipped ring, each
+  way a race ends, an origin shift mid-race, a real flight through
+  Midtown's rings, personal bests) and `tests/coop_ring_race_test.tscn`
+  (two processes over ENet: they see each other start, progress, finish
+  with the right times, and quit; nonsense messages are ignored).
+  Not checked on real hardware: how the rings read from a phone, and
+  whether every ring sits clear of buildings (they're lifted at runtime
+  where the collision says they're inside one).
+
 ## Constraints
 
 - **Browser first, WebGL 2.** Godot web builds use the Compatibility renderer;
@@ -2510,6 +2585,8 @@ deployed); in a computer's browser the co-op menu links to it.
   players far off cost a host's frames, physics and memory),
   `res://tests/audio_test.tscn`, `res://tests/options_test.tscn` (the
   options menu and the settings, with a settings file of its own),
+  `res://tests/ring_race_test.tscn` and `res://tests/coop_ring_race_test.tscn`
+  (ring races; the second runs two games on loopback, `-- --port=N`),
   `res://tests/address_test.tscn` (the Go to box: the projection against
   pyproj's, then the hero sent to the Empire State Building lands on its
   sidewalk facing it; `--online` tries the real searches too) and
@@ -2523,7 +2600,8 @@ deployed); in a computer's browser the co-op menu links to it.
   out onto the other track, alone on the terminal's track; it needs tiles
   with the trains surface around the 7, the 4 on Jerome Avenue and
   Woodlawn; `TRAINS_TERMINAL_ONLY=1` goes straight to Woodlawn).
-- Launch options (URL or `-- --name=value` on desktop): `?cam=x,y,z,yaw,pitch`
+- Launch options (URL or `-- --name=value` on desktop): `?race_demo=COURSE`
+  (an autopilot flies a ring race, with `?race_demo_quit`), `?cam=x,y,z,yaw,pitch`
   free camera, `?spawn=x,y,z,yaw` hero start, `?stats` the stats text
   (also on phones) and console stats, `?quality=low|medium|high`,
   `?mute=1|0`, `?touch=1|0`, `?time=HH:MM`, `?peds=N`, `?gangs=N`, `?traffic=N`, `?trains=N` (0: none), `?demo` / `?demo=fight` / `?demo=city` / `?demo=new` scripted tours for videos,
