@@ -2319,6 +2319,49 @@ deployed); in a computer's browser the co-op menu links to it.
   a code-signing certificate, so SmartScreen stops warning ("More info, Run
   anyway" until then); an icon.
 
+## HUD and co-op menu clarity (done; from the UX council's review)
+
+- **Damage and charge cues** (`scripts/ui/game_hud.gd`): a hit fades a red
+  glow in at the screen's edges over 0.7 s (one fade, never a flash) and the
+  health bar reads "HEALTH 55 (-18)" while it shows; health is a number
+  always, with "LOW" in words under 30%, and the bar has a light frame so its
+  length reads on any background. A charging super jump draws a ring
+  filling around the hero, and "SUPER JUMP" when it's full (it was only a
+  rising tone). Both are local to the player (nothing for `PlayerSync`:
+  other players already see the stagger and the crouch). "KNOCKED OUT" and
+  the markers' labels are centred on their measured width, not by hand-set
+  offsets, and kept inside the screen.
+- **Hero entry point:** the HUD's top right has two buttons, "HERO" (opens
+  the options menu on its Hero tab: `OptionsPanel.open(false, HERO_PAGE)`)
+  and "OPTIONS · O". Touch screens still have the gear, then the Hero tab.
+  The co-op status line moved under the buttons.
+- **Co-op menu** (`scripts/ui/coop_panel.gd`): it closes as a click's button
+  comes up, as the options menu does (pressed, the hero read the still-held
+  button as a punch: `PlayerInput` polls "attack"), and the wheel doesn't
+  close it; "Copied" goes back to "Copy link" after 2 s (and when the menu
+  closes); an empty or under-4-character room code isn't sent: a note says
+  so in a row kept under the box, which clears as you type (the status text
+  above no longer turns into the server's "No game with code "); the box
+  has a visible label; Close shows on computers too, and the hint reads
+  "M or Esc closes this menu" at 75% instead of 50% (also the reconnecting
+  line); focus goes to the first button on open (not on touch screens); the
+  focus ring is 2 px and white; the content scrolls on a short screen.
+- **Hero page** (`scripts/ui/hero_customization_page.gd`): Undo (the outfit
+  before the last choice, palette, colour, Randomize or Reset); swatches are
+  44 px on touch (40 on computers) with their colour written under them and
+  in the tooltip; text is 14 px and the label column fits "Headgear"; the
+  slider is labelled "Turn" and dragging the preview turns the hero; screen
+  reader names on the choices, swatches, slider and pose box
+  (`accessibility_name`).
+- **Not done:** a rewrite of the solo status paragraph, HUD scale (the
+  Accessibility settings work), a still preview, hiding HUD text under
+  menus, a gamepad button for co-op, and a safe-area fit for the co-op menu.
+- **Tested:** `tests/hud_panels_test.tscn` (22 checks, no city needed):
+  the co-op menu's release-only close, the wheel, focus, Close, "Copied"
+  reverting, the code note, the scrolling fit, and the hero page's Undo and
+  swatches. Looked at in the real game (native, no tiles) at 1280x720 and
+  844x390 with `--touch=1`.
+
 ## Options menu (done; added 2026-10-16 at the user's request)
 
 - **Opening it:** O in every build (Esc too in the desktop builds: browsers
@@ -2508,7 +2551,9 @@ deployed); in a computer's browser the co-op menu links to it.
   `--net=webrtc`; none joins the public game unless it means to),
   `res://tests/coop_load_test.tscn` (not a pass/fail test: what 3 and 7
   players far off cost a host's frames, physics and memory),
-  `res://tests/audio_test.tscn`, `res://tests/options_test.tscn` (the
+  `res://tests/audio_test.tscn`, `res://tests/hud_panels_test.tscn` (the
+  co-op menu's close, "Copied" and room code note, and the hero page's
+  Undo; no city needed), `res://tests/options_test.tscn` (the
   options menu and the settings, with a settings file of its own),
   `res://tests/address_test.tscn` (the Go to box: the projection against
   pyproj's, then the hero sent to the Empire State Building lands on its

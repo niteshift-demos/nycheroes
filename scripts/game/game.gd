@@ -338,6 +338,9 @@ func _add_options(quality: Quality) -> void:
 		game_hud.options_requested.connect(func() -> void:
 			coop_panel.close()
 			_options.open())
+		game_hud.hero_requested.connect(func() -> void:
+			coop_panel.close()
+			_options.open(false, OptionsPanel.HERO_PAGE))
 
 
 ## On-screen controls for touch screens. The UI is then measured in CSS
